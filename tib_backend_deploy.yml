@@ -80,13 +80,17 @@
           ansible.builtin.file:
             path: /etc/ansible/deploy_keys
             state: directory
+            owner: root
+            group: tibava
             mode: "0700"
 
         - name: Write decrypted SSH deploy key
           ansible.builtin.copy:
             content: "{{ vault_git_deploy_key }}"
             dest: /etc/ansible/deploy_keys/id_ed25519_deploy
-            mode: "0600"
+            owner: root
+            group: tibava
+            mode: "0640"
           no_log: true
 
         - name: Pull latest code from GitLab
@@ -94,6 +98,7 @@
             repo: "git@git.tib.eu:tib-av-a/tibava.git"
             dest: "{{ app_dir }}"
             version: "main"
+            key_file: /etc/ansible/deploy_keys/id_ed25519_deploy
             force: true
           become: true
           become_user: tibava
