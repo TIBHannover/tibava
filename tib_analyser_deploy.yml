@@ -45,21 +45,21 @@
           - apptainer
         state: present
 
-    - name: Ensure deploy directory exists
+    - name: Ensure labs ssh directory exists
       ansible.builtin.file:
-        path: /etc/ansible/deploy_keys
+        path: /home/labs/.ssh
         state: directory
-        owner: root
+        owner: labs
         group: labs
-        mode: "0750"
+        mode: "0700"
 
-    - name: Write decrypted SSH deploy key
+    - name: Write decrypted SSH deploy key for labs
       ansible.builtin.copy:
         content: "{{ vault_git_deploy_key }}"
-        dest: /etc/ansible/deploy_keys/id_ed25519_deploy
-        owner: root
+        dest: /home/labs/.ssh/id_ed25519_deploy
+        owner: labs
         group: labs
-        mode: "0640"
+        mode: "0600"
       no_log: true
 
     - name: Pull latest code from GitLab
@@ -67,7 +67,7 @@
         repo: "git@git.tib.eu:tib-av-a/tibava.git"
         dest: "{{ app_dir }}"
         version: "main"
-        key_file: /etc/ansible/deploy_keys/id_ed25519_deploy
+        key_file: /home/labs/.ssh/id_ed25519_deploy
         accept_hostkey: true
         force: true
       become: true
