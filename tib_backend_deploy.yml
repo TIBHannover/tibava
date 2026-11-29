@@ -76,6 +76,19 @@
             group: tibava
             mode: "0755"
 
+        - name: Ensure deploy directory exists
+          ansible.builtin.file:
+            path: /etc/ansible/deploy_keys
+            state: directory
+            mode: "0700"
+
+        - name: Write decrypted SSH deploy key
+          ansible.builtin.copy:
+            content: "{{ vault_git_deploy_key }}"
+            dest: /etc/ansible/deploy_keys/id_ed25519_deploy
+            mode: "0600"
+          no_log: true
+
         - name: Pull latest code from GitLab
           ansible.builtin.git:
             repo: "git@git.tib.eu:tib-av-a/tibava.git"
