@@ -78,7 +78,7 @@
 
         - name: Pull latest code from GitLab
           ansible.builtin.git:
-            repo: "https://github.com/TIBHannover/tibava.git"
+            repo: "git@git.tib.eu:tib-av-a/tibava.git"
             dest: "{{ app_dir }}"
             version: "main"
             force: true
