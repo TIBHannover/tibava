@@ -55,7 +55,7 @@
 
     - name: Write decrypted SSH deploy key for labs
       ansible.builtin.copy:
-        content: "{{ vault_git_deploy_key }}"
+        content: "{{ vault_git_deploy_key }}\n"
         dest: /home/labs/.ssh/id_ed25519_deploy
         owner: labs
         group: labs
