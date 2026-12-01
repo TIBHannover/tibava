@@ -159,11 +159,7 @@ class DataManager:
     def _load_content_addressed(self, first_pkg, data_stream) -> tuple[Data, str]:
         """Store an upload whose ID the client derived from its content (utils.content_data_id).
 
-        The file is written next to its final place and moved there only when it is complete
-        and its content matches the ID, so a reader never sees half a file and a corrupted
-        transfer never takes the place of the real one. Two uploads of the same file at the
-        same time both end in the same, identical file.
-        """
+        Written next to its final place and moved there only when complete and matching the ID."""
         data_type, data_id = first_pkg.type, first_pkg.id
         hash_stream = hashlib.sha1()
         final_path = create_data_path(self.data_dir, data_id, "zip")

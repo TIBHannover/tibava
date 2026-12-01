@@ -25,7 +25,6 @@ class Manager:
         if plugins is None:
             plugins = list(self.plugins().keys())
 
-        # TODO add merge tools
         if configs is None:
             configs = self.configs
 

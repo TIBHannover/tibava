@@ -118,10 +118,6 @@ class AnalyserCacheWrapper:
             results[output] = cached["data_id"]
         return results
 
-# TODO: Ensure session.close() actually interrupts in-flight requests quickly enough
-# (the Ray HTTP call has a timeout, see inference_ray.plugin.PLUGIN_RUN_TIMEOUT).
-# TODO: Implement periodic cleanup of cancel_events and sessions dicts to
-# prevent unbounded growth in long-running analyser processes.
 def run_plugin(args):
     """Run one analyser job in a worker thread; returns {"outputs": [{"name", "id"}], "models": {path: sha256}}.
 
@@ -179,9 +175,7 @@ def run_plugin(args):
 
         callbacks = [AnalyserProgressCallback(shared)]
 
-        # Before invoking the plugin_manager the worker creates a dedicated HTTP session.
-        # Cancellation ahndler can later close this exact session from another thread.
-        # Closing it is intended to interrupt the HTTP request from the analyser service to Ray Serve.
+        # A per-run HTTP session that abort_plugin() can close from another thread.
         import requests
         session = requests.Session()
         if session_holder is not None:
@@ -201,7 +195,6 @@ def run_plugin(args):
         )
         result_map = []
         for key, id in results.items():
-            # data_manager.save(data)
             result_map.append({"name": key, "id": id})
 
         return {"outputs": result_map, "models": models}
@@ -329,9 +322,6 @@ class Commune(analyser_pb2_grpc.AnalyserServicer):
             return analyser_pb2.CheckDataResponse(exists=False)
 
     def run_plugin(self, request, context):
-        # if request.plugin not in self.managers["plugin_manager"].plugins():
-        #     return analyser_pb2.RunPluginResponse(success=False)
-
         job_id = uuid.uuid4().hex
         variable = {
             "params": MessageToDict(request),
@@ -347,9 +337,7 @@ class Commune(analyser_pb2_grpc.AnalyserServicer):
         variable["shared"] = d
         process_args["shared"] = d
 
-        # Objects must remain shared references and must not be copied with deepcopy.
-        # Event/dict has to stay the *same* object in both self.cancel_events/self.sessions (for abort_plugin to reach) 
-        # & process_args (for the worker thread to see), which deepcopy would break.
+        # Shared references, no deepcopy: abort_plugin() and the worker thread must see the same event and session.
         cancel_event = threading.Event()
         session_holder = {}
         with self._cancel_lock:
@@ -386,15 +374,7 @@ class Commune(analyser_pb2_grpc.AnalyserServicer):
             logging.info(f"[Analyser] job {job_id} cancelled before it started")
             return analyser_pb2.AbortPluginResponse(success=True)
 
-        # 1. Close the analyser-to-Ray HTTP session:
-        #   - retrieve the dedicated HTTP session for a running job
-        #   - forces blocked HTTP call to the ray serve deployment to unblock
-        # 2. Cause the Ray Serve request to be cancelled.
-        #   - worker thread notices cancel_event and returns
-        #   - closing the connection from here is also what makes Ray Serve's own request cancellation kick in on the
-        #   - deployment side (see inference_ray/main.py's run_in_executor + CancelledError).
-        # 3. Make the analyser-side plugin request return.
-        # 4. Let cancel_event terminate the backend polling loop.
+        # Closing the run's HTTP session unblocks the Ray call and cancels the Ray Serve request (docs/components/analyser.md, Cancellation).
         session = (session_holder or {}).get("session")
         if session is not None:
             try:
