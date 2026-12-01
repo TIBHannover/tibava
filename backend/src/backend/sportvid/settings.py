@@ -247,13 +247,6 @@ THUMBNAIL_URL = None  # derived from PUBLIC_BASE_URL below unless the secret set
 # the last resolution will use for indexing
 IMAGE_RESOLUTIONS = [{"min_dim": 200, "suffix": "_m"}, {"min_dim": 1080, "suffix": ""}]
 
-# FILE_UPLOAD_HANDLERS = [
-#    'django.core.files.uploadhandler.TemporaryFileUploadHandler',
-#    'django.core.files.uploadhandler.MemoryFileUploadHandler',
-# ]
-# DATA_UPLOAD_MAX_MEMORY_SIZE = 5242880  # 5MB threshold
-
-
 config_lut = {
     "secret_key": "SECRET_KEY",
     "force_script_name": "FORCE_SCRIPT_NAME",

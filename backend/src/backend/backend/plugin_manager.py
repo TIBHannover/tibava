@@ -341,13 +341,8 @@ def generate_plugin_run_result_cache(
 def _save_run(plugin_run):
     """plugin_run.save() for a run that may have been deleted meanwhile; returns whether it still exists.
 
-    A plain save() of a deleted row inserts it again, so the user's delete would be undone by
-    the task's final status write. This writes the same fields with a queryset .update(),
-    which skips post_save, so the live event is sent here.
-
-    task_id is left out: the task may have read the run before PluginManager.run stored it,
-    and writing back None would leave a later delete nothing to revoke.
-    """
+    A plain save() would insert a deleted row again, so this uses .update() (and sends the live event itself).
+    task_id is left out so a later delete can still revoke the task."""
     plugin_run.update_date = timezone.now()
     fields = {
         f.attname: getattr(plugin_run, f.attname)
@@ -402,24 +397,16 @@ def _run_plugin(self, args):
     video_db = Video.objects.get(id=video)
     user_db = SportVidUser.objects.get(id=user)
     
-    # A run can be deleted at any point while this runs; the missing row is the signal.
-    # plugin/run/delete and video/delete delete it before they publish the cancel, the
-    # analyser poll aborts the job when its progress write finds no row, and every status
-    # write here goes through _save_run() (TaskAnalyserClient's through _fail_run()), which
-    # never inserts the deleted run again.
+    # A run can be deleted at any point while this runs; the missing row is the signal (docs/components/backend/plugin-runs.md, Deleted runs).
     plugin_run_db = None
     if not dry_run and plugin_run is not None:
         try:
             plugin_run_db = PluginRun.objects.get(id=plugin_run)
         except PluginRun.DoesNotExist:
-            # Handles race where plugin run is queued and the user deletes it.
-            # DB row is deleted and celery eventually starts the already-dispatched task.
-            # Instead of failing with DoesNotExist, task exits without starting analyser work.
+            # The run was deleted while its task was queued: exit without starting analyser work.
             logger.info("PluginRun %s deleted before it started, skipping", plugin_run)
             return
-        # The upload's HLS conversion still rewrites the video file, and a plugin reading it
-        # now fails (InvalidDataError in Ray). Wait as WAITING until it is done. Like the
-        # dependency wait below, this comes before the in_scheduler guard.
+        # Wait as WAITING while the upload's HLS conversion still rewrites the video (before the in_scheduler guard).
         if video_db.status == Video.STATUS_PROCESSING:
             _mark_waiting(plugin_run_db)
             waited = args.get("conversion_retries", 0)
@@ -439,18 +426,8 @@ def _run_plugin(self, args):
                 }
                 _save_run(plugin_run_db)
                 return
-        # NOTE: Some plugins take another plugin_run's id as input (object_tracker_id for
-        # team_clustering/osnet_reid, object_tracker_run_id for kpi_computation) and need that
-        # run's *results*, not just its id -- submitting them while it's still QUEUED/RUNNING
-        # crashes.
-        # The frontend (ModalPositionDataCreate.vue) submits Team Assignment/Re-ID
-        # right alongside a freshly-started Object Tracker run rather than waiting around for
-        # it client-side, so this reschedules itself via Celery's own retry until the
-        # dependency is DONE (or gives up if it errors/never finishes). Checked *before* the
-        # in_scheduler guard below on purpose: that flag is a one-shot "already picked up"
-        # marker, so setting it first would make our own retry cancel itself the moment it
-        # fires back up.
-        # TODO: Is there a better way to handle dependencies for a plugin run instead of hard-coding params names?
+        # Wait (Celery retry) until the runs this one takes as input are DONE; before the in_scheduler guard
+        # (docs/components/backend/plugin-runs.md, Dependencies between runs).
         dependency_id = next(
             (
                 parameters[name]
@@ -514,9 +491,7 @@ def _run_plugin(self, args):
             _save_run(plugin_run_db)
         return
 
-    # The worker has the job now -- flip it to RUNNING before the (possibly slow) video
-    # upload to the analyser, so the UI shows a moving bar instead of sitting on QUEUED
-    # the whole time. Analyser-side progress is pushed from here on (analyser_client.py).
+    # RUNNING before the (possibly slow) video upload to the analyser, so the UI shows progress.
     _mark_running(plugin_run_db)
 
     try:

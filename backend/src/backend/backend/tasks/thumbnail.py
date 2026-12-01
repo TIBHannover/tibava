@@ -18,10 +18,7 @@ class Thumbnail(Task):
     def __init__(self):
         self.config = {
             "fps": 5,
-            # Long-edge px the analyser resizes extracted frames to. Used both for the
-            # video-gallery cover thumbnail and the per-shot thumbnails (ShotCard.vue /
-            # ClusterItemCard.vue); 128 read as visibly blurry once displayed at any
-            # real size, this is still small/cheap but noticeably sharper.
+            # Long-edge px of extracted frames (gallery cover and shot thumbnails); 128 looked blurry.
             "max_resolution": 384,
             "output_path": "/predictions/",
             "base_url": "/sportvid/thumbnails/",

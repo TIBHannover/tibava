@@ -32,7 +32,6 @@ TRACKER_CHOICES = ["bytetrack", "deep_eiou"]
 BALL_TRACKER_CHOICES = ["kalman"]
 
 
-# TODO: dynamic checkpoint loading based on context / sports type.
 default_yolox_params = {
     "batch_size": 1,
     "conf_thresh": 0.2,
@@ -90,13 +89,7 @@ default_yolox_sn_player_params = {
     },
 }
 
-# YOLOX-L player model trained on 608x1088 tiles of SoccerNet-GSR (and its whole frames, letterboxed), for fixed wide
-# cameras whose far players are too small for `yolox_sn_player`. It runs sliced (SAHI): on 1920x1080 the grid is 2x2
-# tiles, each zoomed x1.32 to the model input, plus the whole frame, which keeps near players intact. 
-# Only the top row of tiles runs (tiles [0, 1]): a camera beside the pitch sees the far half in the upper half of the image. 
-# For a camera with far players in the lower half, set sahi.tiles to null (all four tiles: five passes per frame instead
-# of three). Boxes merge by NMS, so neighbouring players stay apart, and the partial box of a player cut by an inner
-# tile border is dropped (drop_border_px): the tiles overlap by more than a player's height, so the player is whole elsewhere.
+# YOLOX-L player model for fixed wide cameras, run sliced (SAHI), top row of tiles only (docs/components/backend/plugin-parameters.md, yolox_sn_player_sahi).
 default_yolox_sn_player_sahi_params = {
     **default_yolox_sn_player_params,
     "batch_size": 2,  # tiles per forward pass: both tiles of a frame
@@ -229,12 +222,7 @@ default_rfdetr_sn_ball_params = {
     "output_class_mapping": {0: {"entity_type": "ball", "default_team": 0}},
 }
 
-# Example parameter settings:
-#   1) balanced: [0.5 60 0.7]
-#   2) conservative: [0.5 60 0.75]
-#   3) occlusion-heavy: [0.45 90 0.7]
-# track_buffer counts frames at 30 fps (ByteTrack's convention): the plugin scales it to the decoding rate, so it
-# is a duration (150 = 5 s at any fps).
+# track_buffer counts frames at 30 fps (a duration: 150 = 5 s at any fps). Example settings: docs/components/backend/plugin-parameters.md (ByteTrack).
 default_bytetrack_params = {
     "track_thresh": 0.45,  # tracking confidence threshold (0.6 = default)
     "track_buffer": 150,  # keep lost tracks this many frames at 30 fps (150 = 5 s)

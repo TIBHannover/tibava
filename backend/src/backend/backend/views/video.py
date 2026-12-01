@@ -121,34 +121,6 @@ class VideoUpload(ApiView):
                 
                 logger.debug(f'out={output_root}, asset_dir={asset_dir}, file_in={file_in}, manifest_path={manifest_path}')
 
-                # plugin_manager = PluginManager()
-                # try:
-                #     result = plugin_manager(
-                #         "hls_convert", 
-                #         video=video_db, 
-                #         user=video_db.owner, 
-                #         parameters=[
-                #             {"name": "fmp4", "value": True},
-                #             {"name": "segment_time", "value": 5},
-                #             {"name": "output_root", "value": output_root},
-                #             {"name": "file_in", "value": file_in},
-                #             {"name": "asset_dir", "value": asset_dir},
-                #             {"name": "manifest_path", "value": manifest_path},
-                #         ]
-                #     )
-                # except Exception:
-                #     logger.exception(f"Failed to schedule plugin 'hls_convert'")
-                
-                # NOTE: add comma-separated plugin names to run automatically on video upload.
-                # plugins = []
-                # if analyzers:
-                #     plugins += analyzers
-                # for plugin in plugins:
-                #     try:
-                #         plugin_manager(plugin, video=video_db, user=video_db.owner)
-                #     except Exception:
-                #         logger.exception(f"Failed to schedule plugin {plugin}")
-                
                 # Counted before the video can be seen: a delete right after the upload releases it again.
                 add_used_storage(request.user, request.FILES["file"].size)
 

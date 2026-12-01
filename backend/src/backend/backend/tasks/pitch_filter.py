@@ -78,16 +78,8 @@ def apply_pitch_filter(bboxes: Dict[str, list], off: set, action: str) -> Dict[s
 
 @PluginManager.export_plugin("pitch_filter")
 class PitchFilter(Task):
-    """Post-processing of an object_tracker run: the tracks that stay off the pitch (spectators, coaches,
-    substitutes) become bystanders, or are removed. Runs in the backend; no Ray plugin.
-
-    Every box's foot point goes through the calibration asset's active homography onto the pitch (the video's
-    ``field_length`` x ``field_width``, 105 x 68 m if unset). A track is off the pitch when at least
-    ``min_outside_fraction`` of its foot points lie more than ``margin_m`` outside the touch / goal lines, so a
-    player who leaves the pitch for a throw-in stays a player. The result is a tracklets result ("bboxes",
-    BBOXES) of this run in the object_tracker format; team_clustering takes this run as its ``object_tracker_id``
-    and skips the bystander tracks.
-    """
+    """Post-processing of an object_tracker run: tracks that stay off the pitch become bystanders, or are
+    removed. Runs in the backend; no Ray plugin. See docs/components/backend/calibration.md (Pitch filter)."""
 
     def __init__(self):
         self.config = {"output_path": "/predictions/"}

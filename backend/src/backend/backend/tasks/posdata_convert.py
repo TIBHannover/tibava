@@ -55,7 +55,6 @@ class PosDataConvert(Task):
             plugin_run.tracking_data = tracking_data_db
             plugin_run.save()
 
-        # TODO: should we rather transfer binaries instead of using the FSHandler?
         tracking_data_ = self.upload_td(client, tracking_data_db.file.hex, tracking_data_db.ext)  # uses the FSHandler, file is zipped before transfer
 
         input_dict = {"tracking_data": tracking_data_}

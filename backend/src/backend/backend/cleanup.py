@@ -1,20 +1,4 @@
-"""Files that no database row refers to any more.
-
-Two folders are checked, both laid out as <root>/<id[0:2]>/<id[2:4]>/<id>...:
-
-- MEDIA_ROOT: uploads. A video has its original <id><ext>, its HLS folder <id>/ and its
-  archive <id>.tar.gz; tracking data its file and meta file. Orphans come from uploads that
-  failed half-way, killed conversions and rows removed without their files.
-- DATA_OUTPUT_PATH (/predictions): plugin results. A result is <data_id>.zip; image results also have their
-  images extracted next to them as <image_id>.jpg, which the frontend loads directly. Orphans
-  come from tasks that stored data and then failed before creating the result rows, and from
-  rows removed without their files.
-
-Only entries that follow this layout and are older than a minimum age are considered, so a
-file that is being written right now, and anything else an operator put there, is left
-alone. Nothing is deleted when the tables are empty: that is a wrong database, not a folder
-full of orphans.
-"""
+"""Files that no database row refers to any more (uploads and plugin results). Layout and safety rules: docs/components/backend/videos-and-files.md (Orphan cleanup)."""
 import logging
 import os
 import re
@@ -191,12 +175,8 @@ def find_prediction_orphans(min_age_seconds=None, now=None):
 
 
 def find_upload_orphans(min_age_seconds=None, now=None):
-    """[(path, size in bytes)] of plugin-run upload folders (backend/plugin_uploads.py) that
-    are older than the minimum age and PLUGIN_RUN_TIMEOUT.
-
-    run_plugin removes a run's folder when the run is over, so what is left belongs to a run
-    whose worker died. The folder holds nothing else.
-    """
+    """[(path, size in bytes)] of plugin-run upload folders older than the minimum age and PLUGIN_RUN_TIMEOUT,
+    i.e. left behind by a worker that died."""
     from backend.plugin_uploads import plugin_upload_root
 
     root = Path(plugin_upload_root())

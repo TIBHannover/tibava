@@ -1,28 +1,5 @@
-"""Lens helpers: Gyroflow lens profiles (OpenCV fisheye model, k1..k4) 
-and lenses self-calibrated from the pitch markings (angular polynomial).
-
-Everything here works on the relative video coordinates ([0, 1] x [0, 1]) used by
-calibration point correspondences and tracker outputs.
-
-A lens is stored as an intrinsics *snapshot* (a dict, ``CalibrationAssets.lens_intrinsics``) at the
-video resolution:
-
-* ``model``: ``"opencv_fisheye"`` or ``"angular"``;
-* ``width``, ``height``: the video resolution the matrices are in;
-* ``camera_matrix``: K of the distorted video frame, px;
-* ``camera_matrix_undistorted``: K of the ideal pinhole image the points are undistorted into, px
-  (optional, defaults to ``camera_matrix``). Undistorted points are returned relative to
-  ``width`` x ``height`` in that image, so they may lie outside [0, 1];
-* ``opencv_fisheye``: ``distortion_coeffs`` (k1..k4), ``theta_d = theta (1 + k1 theta^2 + ... + k4 theta^8)``;
-* ``content_rect_rel`` (optional): ``(x0, y0, w, h)`` of the frame region without black bars, relative to the
-  frame; the lens is only defined there;
-* ``angular``: ``undist_poly`` / ``dist_poly`` (descending coefficients, no constant term),
-  optionally ``valid_radius`` / ``max_ray_angle``, past which the polynomial isn't one-to-one;
-  ``r_u = tan(undist_poly(r_d))`` and its fitted inverse ``r_d = dist_poly(arctan(r_u))``, with radii
-  normalized by ``camera_matrix`` / ``camera_matrix_undistorted`` (sskit / SoccerNet SynLoc convention).
-
-``undistort_with_snapshot`` / ``distort_with_snapshot`` dispatch on ``model``. Points the model cannot
-map (rays at or beyond 90 deg, or past the radius where the polynomial folds back) come back as NaN.
+"""Lens helpers: Gyroflow lens profiles (OpenCV fisheye) and lenses self-calibrated from the pitch markings
+(angular polynomial), on relative video coordinates. The intrinsics snapshot format: docs/components/backend/calibration.md (Lens snapshot).
 """
 import re
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -59,7 +36,6 @@ ASPECT_ROW_EXTENSION = "row_extension"  # video is taller: rows beyond the calib
 MIN_CROP = 0.3
 MAX_CROP = 1.0
 
-# TODO: What about other camera/lens manufacturers? This is very specific to GoPro...
 # Gyroflow identifier suffixes (``...@50000-hsboost``) of GoPro stabilisation modes
 EIS_MODE_NAMES = {
     "no-eis": "no EIS",
@@ -113,15 +89,7 @@ def mode_intrinsics(
     height: int,
     crop: float = 1.0,
 ) -> np.ndarray:
-    """K of a recording mode at the video resolution, as Gyroflow models GoPro modes:
-
-    1. the video frame has the calibrated frame's pixel scale across the full width; a different
-       aspect ratio crops rows (wider video) or extends them beyond the calibrated frame (taller video,
-       the fisheye polynomial is extrapolated there);
-    2. an EIS crop is a zoom about the frame centre (f / crop).
-
-    The distortion coefficients are defined on the ray angle and stay unchanged.
-    """
+    """K of a recording mode at the video resolution, as Gyroflow models GoPro modes (docs/components/backend/calibration.md, Recording modes)."""
     if aspect_fit(calib_width, calib_height, width, height) is None:
         raise ValueError(f"Unknown resolution (profile {calib_width}x{calib_height}, video {width}x{height})")
     if not MIN_CROP <= crop <= MAX_CROP:
@@ -158,14 +126,8 @@ def _mode_suffix(identifier: str) -> str:
 
 
 def recording_modes(raw: Dict, width: int, height: int) -> List[Dict]:
-    """The EIS crops a video may have been recorded with under a Gyroflow profile, from its
-    ``compatible_settings``: ``{"crop", "label", "listed", "sizes"}`` per distinct crop.
-
-    ``listed``: the calibration or an entry of the video's aspect ratio has this crop; otherwise it is
-    borrowed from another aspect ratio, or from a digital-lens entry (e.g. GoPro HyperView, whose
-    stretch can't be modelled, but whose EIS crop is the same stabilisation). Crop 1.0 (as calibrated)
-    is always included.
-    """
+    """The EIS crops a video may have been recorded with under a Gyroflow profile, from its ``compatible_settings``:
+    ``{"crop", "label", "listed", "sizes"}`` per distinct crop (docs/components/backend/calibration.md, Recording modes)."""
     calib = raw.get("calib_dimension") or {}
     modes = {1.0: {"crop": 1.0, "label": "as calibrated", "listed": False, "sizes": set()}}
     if calib.get("w") and calib.get("h"):
@@ -211,13 +173,8 @@ def lens_intrinsics_snapshot(lens_profile, width: int, height: int, crop: float 
 
 
 def angular_snapshot(solver_result: Dict, width: int, height: int) -> Dict:
-    """Intrinsics snapshot of a lens self-calibrated by the ``calibration_lens_solve`` plugin, at the video resolution.
-
-    The solver works on the decoded frame's content region (no black bars) with pixel centres at integers and
-    centres its undistorted canvas on a larger image. Here both matrices are moved to whole-frame pixels with the
-    frame edge at 0 (as relative video coordinates times the resolution), and the undistorted image is centred on
-    the content centre, so undistorted relative coordinates stay close to the video frame.
-    """
+    """Intrinsics snapshot of a lens self-calibrated by ``calibration_lens_solve``, at the video resolution
+    (docs/components/backend/calibration.md, Lens snapshot)."""
     lens = solver_result["lens"]
     frame_w, frame_h = solver_result["frame_size"]
     x0, y0, content_w, content_h = lens["meta"].get("content_rect") or [0, 0, frame_w, frame_h]

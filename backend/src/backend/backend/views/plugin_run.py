@@ -163,9 +163,7 @@ class PluginRunDelete(ApiView):
                 # admins may delete any user's runs by id
                 runs = writable(PluginRun, request.user).filter(id__in=plugin_list)
             
-            # NOTE: Cascaded deletion of uploaded TrackingData that were created from a `posdata_convert` PluginRun.
-            # Also deletes any `kpi_compution` runs derived from the same file.
-            # TODO: Should get rid of this here and implement a dedicated task for cleaning up orphaned plugins and files.
+            # Deleting a posdata_convert run deletes its uploaded TrackingData, and with it the kpi_computation runs on it.
             tracking_data_ids = list(
                 runs.filter(type="posdata_convert", tracking_data__isnull=False)
                 .values_list("tracking_data_id", flat=True)

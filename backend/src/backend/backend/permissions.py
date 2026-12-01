@@ -1,17 +1,5 @@
-"""Object-level access rules.
-
-Who may access an object:
-
-    role        own objects     other users' objects
-    user        read + write    -
-    researcher  read + write    read, except RESEARCHER_OWN_ONLY
-    admin       read + write    read + write
-
-For now researchers see only their own timeline segments and annotations
-(RESEARCHER_OWN_ONLY, decided 2026-10-30); this may be widened later.
-
-Views resolve every ID taken from a request through `readable()` or `writable()`, so an
-object the user may not access behaves exactly like one that does not exist.
+"""Object-level access rules: views resolve every ID from a request through ``readable()`` / ``writable()``.
+Who may access what: docs/components/backend/api-and-logging.md (Access rules).
 """
 from django.db.models import Model, QuerySet
 

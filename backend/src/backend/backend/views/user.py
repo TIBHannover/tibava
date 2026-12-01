@@ -169,7 +169,6 @@ def register(request):
     except ValidationError as e:
         return JsonResponse({"status": "error", "type": "weak_password", "message": " ".join(e.messages)})
 
-    # TODO: add email register here
     # New accounts wait for an admin to activate them (admin panel, "active" switch).
     user = auth.get_user_model().objects.create_user(username, email, password)
     user.is_active = False

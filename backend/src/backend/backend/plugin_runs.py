@@ -1,23 +1,4 @@
-"""Recovery of plugin runs whose Celery task is gone.
-
-When a worker restarts or crashes, the run it was executing stays RUNNING (or WAITING)
-in the database, because `run_plugin` is acknowledged when a worker takes it and is not
-redelivered. `recover_plugin_runs()` handles such runs in two steps:
-
-1. Mark: RUNNING/WAITING runs that no worker holds become UNKNOWN with the failure reason
-   `interrupted`. This needs one answering worker.
-2. Re-queue: an interrupted run is started again, once, when that is safe (see
-   `_plan_requeue`). This needs an answer from a worker of every queue, so a worker
-   that is merely slow to answer cannot make its runs look orphaned and start them twice.
-
-It runs before gunicorn starts (`manage.py reconcile_plugin_runs`) and when a Celery worker
-becomes ready (`sportvid/celery.py`), never in AppConfig.ready(). Several passes may run at
-the same time: every status change is a compare-and-set on the row.
-
-QUEUED runs are left alone: their task may still wait in the broker queue, which
-celery's inspect() cannot see. The broker keeps its queue across restarts (Valkey
-append-only file, see the compose files).
-"""
+"""Recovery of plugin runs whose Celery task is gone (worker restart or crash). See docs/components/backend/plugin-runs.md (Recovery)."""
 import logging
 import uuid
 from datetime import timedelta
