@@ -65,8 +65,7 @@ class TrackingDataUpload(ApiView):
                     logger.error("TrackingDataUpload::failed")
                     return JsonResponse(download_result, status=500)
             
-                td_path = Path(request.FILES["file"].name)
-                td_ext = "".join(td_path.suffixes)
+                td_ext = download_result["ext"]  # the extension the file was stored under
 
                 db_params = {
                     "id": tracking_data_id_uuid,
@@ -99,8 +98,7 @@ class TrackingDataUpload(ApiView):
                         logger.error("TrackingDataUpload::failed")
                         return JsonResponse(download_result, status=500)
                     
-                    meta_path = Path(request.FILES["meta_data"].name)
-                    meta_ext = meta_ext.join(meta_path.suffixes)
+                    meta_ext = download_result["ext"]
                     
                     db_params.update({"meta_file": meta_data_id_uuid, "meta_ext": meta_ext, "meta_file_size": request.FILES["meta_data"].size})
                 else:

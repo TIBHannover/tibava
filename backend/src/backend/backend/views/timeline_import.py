@@ -49,7 +49,7 @@ class TimelineImportEAF(ApiView):
                     output_name=upload_id,
                     file=request.FILES["file"],
                     max_size=1024 * 1024 * 1024,  # 1GB
-                    extensions=(".eaf"),
+                    extensions=(".eaf",),
                 )
 
                 if download_result["status"] != "ok":
