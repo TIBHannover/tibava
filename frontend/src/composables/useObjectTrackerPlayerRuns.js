@@ -3,13 +3,8 @@ import { usePlayerStore } from "@/stores/player";
 import { usePluginRunStore } from "@/stores/plugin_run";
 import { usePluginRunResultStore } from "@/stores/plugin_run_result";
 
-// Finished object_tracker (or legacy bytetrack) runs for the current video, restricted to
-// player-tracking runs -- i.e. excluding ball-only runs (result name "bboxes_ball", see
-// backend tasks/object_tracker.py). Shared by Parameters.vue's "select_object_tracker_run"
-// field (team_clustering/osnet_reid/kpi_computation's object_tracker_id pickers) and
-// ModalPositionDataCreate.vue's "reuse an existing player-tracking run" picker -- same check
-// as usePositionDataStatus.js's isBallTrackerRun, kept in sync manually since that composable
-// derives aggregate status rather than a concrete list of runs.
+// Finished player-tracking object_tracker (or legacy bytetrack) runs of the current video, no "bboxes_ball" runs.
+// Same check as usePositionDataStatus.js's isBallTrackerRun; keep them in sync.
 const formatLocalDate = (dateString) => {
   if (!dateString) return "";
   let isoString = dateString.replace(" ", "T");

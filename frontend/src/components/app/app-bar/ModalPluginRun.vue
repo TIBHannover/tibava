@@ -110,11 +110,7 @@ const visibleOptionalParameters = computed(
 );
 const activePlugin = computed(() => derivedPlugin?.value ?? props.plugin);
 
-// A parameter marked `required` has to carry a value before the run can be started: the
-// calibration asset is that case -- a calibration run without one fails in the backend, while
-// every other field of a parameter set has a usable default. `hidden` parameters are left out of
-// the check for the same reason submitPlugin drops them from the payload: they are not
-// applicable to the current selection.
+// `required` parameters (the calibration asset) need a value before the run can start; hidden ones are skipped.
 const hasMissingRequired = computed(() =>
   allParams.value.some(
     (p) => p.required && !p.hidden && (p.value === null || p.value === undefined || p.value === "")

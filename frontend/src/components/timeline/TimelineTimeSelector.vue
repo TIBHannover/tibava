@@ -133,56 +133,12 @@ function draw() {
   scope.view.draw();
 }
 
-// function drawScale() {
-//   if (scaleLayer) scaleLayer.removeChildren();
-//   scope.activate();
-//   scaleLayer = new paper.Layer();
-
-//   const timeline_options = [10, 15, 30, 60, 90, 150, 300, 600];
-//   let interval = duration.value / 4;
-//   let best_option = timeline_options.reduce((prev, curr) =>
-//     Math.abs(curr - interval) < Math.abs(prev - interval) ? curr : prev
-//   );
-
-//   interval = best_option;
-
-//   const mainStrokes = linspace(0, parseInt(duration.value / interval) + 1, interval).map((time) => {
-//     const x = timeToX(time);
-//     return new paper.Path(new paper.Point(x, 10), new paper.Point(x, 35));
-//   });
-
-//   scope.activate();
-//   const textList = mainStrokes.slice(0, -1).map((path, i) => {
-//     const x = path.segments[0].point.x;
-//     const text = new paper.PointText(new paper.Point(x, 50));
-//     text.content = getTimecode(interval * i, 0);
-//     return text;
-//   });
-
-//   new paper.Group(mainStrokes).strokeColor = "black";
-//   new paper.Group(textList).style = {
-//     fontFamily: "Courier New",
-//     fontSize: 10,
-//     fillColor: "black",
-//   };
-
-//   const minor = linspace(0, (mainStrokes.length - 1) * 4, interval / 4).map((time) => {
-//     const x = timeToX(time);
-//     return new paper.Path(new paper.Point(x, 25), new paper.Point(x, 30));
-//   });
-//   new paper.Group(minor).strokeColor = "black";
-// }
 function drawScale() {
   if (scaleLayer) scaleLayer.removeChildren();
   scope.activate();
   scaleLayer = new paper.Layer();
 
-  // const timeline_options = [1, 2, 5, 10, 15, 20, 30, 60, 90, 150, 300, 600];
   const interval = duration.value / 5;
-  // let best_option = timeline_options.reduce((prev, curr) =>
-  //   Math.abs(curr - interval) < Math.abs(prev - interval) ? curr : prev
-  // );
-  // interval = best_option;
 
   const times = linspace(0, 5, interval);
   const mainStrokes = times.map((time) => {

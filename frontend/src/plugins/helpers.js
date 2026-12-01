@@ -30,13 +30,7 @@ export function toRgb(color, fade = 0) {
   return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
 }
 
-// Picks whichever of black/white reads better on top of `color` (after the
-// same white-blend `fade` toRgb(color, fade) would paint as the background),
-// using WCAG relative luminance instead of a fixed "light vs. dark hex"
-// threshold. Needed because team colors come from a user-editable mapping
-// (visualization store's teamColorMapping) -- any hardcoded '#fff' becomes
-// unreadable the moment someone picks a light team color (white, yellow,
-// pink, cyan, ...).
+// Black or white, whichever reads better on `color` (WCAG luminance); team colours are user-editable.
 export function getContrastColor(color, fade = 0) {
   const [r, g, b] = fadedRgb(color, fade);
 
@@ -54,40 +48,3 @@ export function getContrastColor(color, fade = 0) {
   const contrastWithBlack = (luminance + 0.05) / 0.05;
   return contrastWithBlack >= contrastWithWhite ? "#000000" : "#FFFFFF";
 }
-// export function keyInObj(key, obj) {
-//   if (typeof obj !== 'object') return false;
-//   return Object.prototype.hasOwnProperty.call(obj, key);
-// }
-// export function isEqual(x, y) {
-//   return JSON.stringify(x) === JSON.stringify(y);
-// }
-// export function lsplit(x, sep, maxsplit) {
-//   x = x.split(sep);
-//   const result = x.splice(0, maxsplit);
-//   if (x.length) result.push(x.join(sep));
-//   return result;
-// }
-// export function getHash(x) {
-//   const md5 = require('crypto').createHash('md5');
-//   return md5.update(JSON.stringify(x)).digest('hex');
-// }
-// export function repPlace(x, y) {
-//   const string = y.replace(
-//     /{(\w+)}/g,
-//     (withDelimiters, withoutDelimiters) =>
-//     keyInObj(withoutDelimiters, x) ?
-//       x[withoutDelimiters] : withDelimiters
-//   );
-//   return string;
-// }
-// export function isMobile() {
-//   const devices = [
-//     'Android', 'webOS', 'iPhone', 'iPod',
-//     'BlackBerry', 'IEMobile', 'Opera Mini',
-//   ];
-//   const filter = new RegExp(devices.join('|'), 'i');
-//   if (filter.test(navigator.userAgent)) {
-//     return true;
-//   }
-//   return false;
-// }

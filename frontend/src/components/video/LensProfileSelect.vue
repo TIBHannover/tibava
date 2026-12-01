@@ -143,12 +143,7 @@ const props = defineProps({
     type: Object,
     default: null,
   },
-  // Write-only: v-model target the picked { lensProfileId, lensCrop } is reported through.
-  // Deliberately never read back -- the selection below is this component's own state, so a host
-  // that replaces its copy (or a video entry arriving again over the live event stream) cannot
-  // overwrite what the user just picked. Whoever embeds this persists the reported selection
-  // when its own action runs (saving the video's settings, starting the calibration), see
-  // applyLensProfileSelection in usePluginParams.js.
+  // Write-only v-model: the selection is this component's own state, so a refreshed host copy can't overwrite the pick.
   modelValue: {
     type: Object,
     default: null,

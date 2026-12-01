@@ -23,11 +23,6 @@ export class Button extends PIXI.Container {
         this.pRect.y = y;
 
         this.pRect.addChild(this.pSprite);
-        // this.pMask = new PIXI.Graphics();
-        // this.pMask.beginFill(0xffffff);
-        // this.pMask.drawRoundedRect(0, 0, this.pBoxWidth, this.pBoxHeight, 5);
-
-        // this.pRect.mask = this.pMask;
 
         let shadow = new DropShadowFilter();
         shadow.color = 0x0000;

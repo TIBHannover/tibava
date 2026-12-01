@@ -48,18 +48,6 @@ export class ColorTimeline extends Timeline {
     const renderWidth = this.pResolution;
     const r = renderWidth / this.pDuration;
 
-    // const rt = new PIXI.RenderTexture({
-    //   width: renderWidth,
-    //   height: this.pHeight,
-    //   scaleMode: "linear",
-
-    //   resolution: 1,
-    // });
-
-    // const sprite = new PIXI.Sprite(rt);
-    // sprite.width = renderWidth;
-    // sprite.height = this.pHeight;
-
     this.cRects = new PIXI.Graphics();
     this.cRects.roundRect(0, 0, this.pWidth, this.pHeight, 5);
     this.cRects.x = 0;
@@ -93,11 +81,6 @@ export class ColorTimeline extends Timeline {
       this.cRects.addChild(rect);
     }
 
-    // this.pRenderer.render({
-    //   container: colorRects,
-    //   target: rt,
-    // });
-    // return colorRects;
     this.addChild(this.cRects);
   }
 

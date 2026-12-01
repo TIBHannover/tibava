@@ -7,16 +7,7 @@ import { usePlayerStore } from "@/stores/player";
 import { useLensProfileStore } from "@/stores/lens_profile";
 import { useVideoStore } from "@/stores/video";
 
-// Hides the given (always-required-until-now) parameter names from the UI in "simple"
-// experience mode, showing them all again in "complex" mode -- their current values (the
-// existing defaults) are left untouched either way. Uses a dedicated `simpleHidden` flag
-// rather than the existing `hidden` -- `hidden` also drops a parameter from submission
-// entirely (see submitPlugin below), which is only safe for genuinely inapplicable fields
-// (e.g. a detector-specific param for a different detector). These fields are still
-// required by the backend, just defaulted instead of user-editable, so they must keep being
-// submitted with whatever value they currently hold. Shared by objectTrackerParams/
-// teamClusteringParams/osnetReidParams below; kpi_computation and calibrationParams are
-// already minimal enough not to need this.
+// `simpleHidden`: hidden in simple mode, still submitted with its value (unlike `hidden`) (docs/components/frontend/plugin-forms.md, Experience modes).
 function hideInSimpleMode(parameters, names) {
   const userStore = useUserStore();
   watch(
@@ -31,17 +22,7 @@ function hideInSimpleMode(parameters, names) {
   );
 }
 
-// object_tracker replaces bytetrack as the generic detector+tracker plugin —
-// it additionally lets the user pick a tracking_target (player vs. ball),
-// which restricts the available detectors and (for ball runs) drops the
-// tracker/tracker_params entirely, so player and ball always run as two separate
-// object_tracker runs (backend: "bboxes" vs. "bboxes_ball" results). Shared with the
-// batch ModalPlugin.vue via watchObjectTrackerSelection/objectTrackerClasses below.
-//
-// The presets (backend serializers/object_tracker.py): the YOLOX person detectors and the
-// COCO models are generic; the *_sn_* models are SoccerNet (football) fine-tunes with one
-// class each -- player or ball, the ball ones partly tiled (SAHI) -- hence each is offered
-// only for its own tracking_target.
+// object_tracker form: tracking_target (player / ball) restricts the detectors; ball runs have no tracker (docs/components/frontend/plugin-forms.md, object_tracker).
 const OBJECT_TRACKER_DETECTOR_ITEMS = {
   yolox: { title: "YOLOX-X MOT17 (people)", value: "yolox" },
   yolox_l: { title: "YOLOX-L MOT17 (people, lighter)", value: "yolox_l" },
@@ -337,14 +318,7 @@ export function setGroupedValue(grouped, p) {
   }
 }
 
-// Keeps the object_tracker fields consistent with tracking_target + detector:
-//  - restricts the detector choices to the target's (falling back to a valid one),
-//  - shows only the selected detector's detector_params, with its defaults,
-//  - hides the tracker and all tracker_params fields for ball runs. `hidden` (unlike
-//    simpleHidden) also drops the field from submission -- for "tracker" that's the actual
-//    signal the backend uses to tell ball- from player-tracking runs apart
-//    (tasks/object_tracker.py: `"bboxes" if parameters.get("tracker") else "bboxes_ball"`),
-//    so this must stay driven by tracking_target alone and never by experience mode.
+// Keeps detectors, detector_params and tracker fields consistent with tracking_target + detector (docs/components/frontend/plugin-forms.md, object_tracker).
 // `parameters`/`optionalParameters` are refs (or computeds) of parameter arrays.
 export function watchObjectTrackerSelection(parameters, optionalParameters) {
   const { t } = useI18n();
@@ -1133,12 +1107,7 @@ export function osnetReidParams() {
   return { parameters, optionalParameters };
 }
 
-// The two calibration plugins, in the order the rule below prefers them. There is no method
-// picker: which one runs follows from whether a lens profile is picked for the video. Without one
-// the lens solver runs, and the backend task decides whether it can (static camera, enough
-// landmarks, ...) and falls back to the plain DLT on the raw landmarks when it cannot solve a lens,
-// flagging the calibration with a lens_notice (see tasks/calibration_lens_solve.py's
-// lens_intrinsics), so there is nothing left to choose.
+// The two calibration plugins in preference order; which one runs follows from the lens profile (docs/components/frontend/plugin-forms.md, Calibration).
 export const CALIBRATION_METHODS = ["calibration_static_dlt", "calibration_lens_solve"];
 
 // Writes the lens profile a calibrationParams set has picked onto the video. The hosts call this
@@ -1204,11 +1173,7 @@ export function calibrationParams() {
       : (playerStore.video?.lens_profile_id ?? null)
   );
 
-  // The rule: with a lens profile the clicked points are undistorted with it, without one the
-  // lens is solved from the video. Everything the solver needs (a static camera, enough landmarks,
-  // a pitch model for the sport) is the backend's business -- it falls back to the plain DLT fit
-  // without lens correction on its own and tells the user so on the calibration, so the choice here
-  // is not second-guessed.
+  // With a lens profile the clicks are undistorted with it, without one the lens is solved (the backend handles fallback).
   const plugin = computed(() =>
     !lensProfileId.value && canRun("calibration_lens_solve")
       ? "calibration_lens_solve"
@@ -1449,12 +1414,7 @@ export function submitPlugin(plugin, parameters, videoId) {
     }
   }
 
-  // `hidden` always means "not applicable to the current selection" (e.g. object_tracker's
-  // detector-dependent params) -- such entries are dropped entirely rather than submitted
-  // with a stale/empty value, so the backend falls back to its own defaults/conditional
-  // logic. Parameters additionally tagged with `group` (e.g. object_tracker's
-  // detector_params/tracker_params) are bundled into a single nested object under that
-  // group name instead of being submitted individually.
+  // `hidden`: not applicable here, dropped from the submission (backend defaults apply); `group`: bundled into one nested object.
   const grouped = {};
   const ungrouped = [];
   for (const p of parameters) {

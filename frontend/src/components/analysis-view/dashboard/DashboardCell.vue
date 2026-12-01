@@ -215,11 +215,7 @@ function widgetLabel(id) {
 // with a click fallback so it's still reachable without hover (touch).
 const switcherExpanded = ref(false);
 
-// Vuetify's v-card sets `overflow: hidden` by default (for its rounded-
-// corner/elevation clipping) — that also clips the tab switcher's overlay,
-// most of which deliberately sits *above* the card's own top edge. Only
-// lift that clipping for cells that actually render the switcher, so
-// video/topview/single-widget cards keep Vuetify's default behavior.
+// Lift v-card's overflow clipping only for cells with the tab switcher, whose overlay sits above the card.
 const hasTabSwitcher = computed(
   () => props.cell.kind === "group" && !dashboardStore.editMode && props.cell.widgets.length > 1
 );

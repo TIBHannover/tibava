@@ -1,12 +1,7 @@
 import { ref, watch } from "vue";
 import { useCalibrationAssetStore } from "@/stores/calibration_asset";
 
-// Shared "create-calibration" wiring for any host that embeds Parameters.vue's
-// "select_calibration" field (calibration_static_dlt today, ModalPositionDataCreate.vue's
-// calibration section too): opens ModalCalibrationAssetCreate, and once a fresh asset comes
-// out of it, closes the host dialog and drops the user into the full calibration editor
-// (calibrationAssetStore.calibrationMode). Extracted out of ModalPluginRun.vue so it isn't
-// duplicated per host.
+// Shared "create calibration" flow for hosts of Parameters.vue's select_calibration field: new asset, then the calibration editor.
 export function useCalibrationCreateFlow(dialog) {
   const calibrationAssetStore = useCalibrationAssetStore();
 

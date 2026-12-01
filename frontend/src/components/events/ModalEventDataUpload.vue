@@ -187,11 +187,7 @@ const disabled = computed(() => {
   );
 });
 
-// No backend endpoint exists yet -- adds a client-side-only entry to eventsStore's list (see
-// uploadEventDataSet) instead of an actual API upload, same "dummy for now" approach events.js
-// already takes for eventsData itself. Doesn't auto-select the new entry -- picking it is still
-// a separate step via ModalEventDataSelect (mirrors ModalPositionDataUpload.vue, which likewise
-// only refreshes positionDataStore's list rather than loading the upload straight away).
+// No backend endpoint yet: adds a client-side entry; selecting it is a separate step (docs/components/frontend/data-stores.md, Event data).
 const uploadEventData = () => {
   eventsStore.uploadEventDataSet({
     title: eventData.value.title,

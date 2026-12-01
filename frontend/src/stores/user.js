@@ -295,10 +295,6 @@ export const useUserStore = defineStore(
     };
   },
   {
-    // persist: {
-    //   pick: ["loggedIn"],
-    //   storage: localStorage,
-    // },
     persist: false
   }
 );
