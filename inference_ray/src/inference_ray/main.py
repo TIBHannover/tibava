@@ -39,13 +39,7 @@ class Deployment:
                 return error_response("input_not_found", f"input {name} ({id}) not found", status_code=404)
             plugin_inputs[name] = data
 
-        # NOTE: Ray Deployment now uses asynchronous execution & a bounded executor to ensure plugins cooperate with cancel_event.
-        # Moved blocking plugin execution into an executor.
-        # When the analyser closes its HTTP connection --> Ray Serve detects the request cancellation.
-        # Request handler stops waiting for the plugin result.
-        # However, does not stop the executor thread itself.
-        # Plugin call may continue running in the executor unless the plugin has its own cancellation mechanism.
-        # https://docs.ray.io/en/latest/serve/http-guide.html#request-cancellation
+        # Blocking plugin call in a bounded executor; a cancelled request does not stop the thread (docs/components/inference/serving.md, Cancellation).
         
         loop = asyncio.get_running_loop()
         try:

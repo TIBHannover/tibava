@@ -49,21 +49,9 @@ class TeamClustering(
     requires=requires,
     provides=provides,
 ):
-    """ Team per player track (``plugins/team/clustering.py``):
+    """Team per player track (docs/components/inference/reid-and-teams.md, Team clustering).
 
-    1. the player tracks from the tracklets: entity id 0 (ball, untracked detections) and the ball rows are left
-       out, the referee tracks too with ``keep_referees`` (they keep object_tracker's class-based team), and the
-       bystander tracks with ``skip_bystanders`` (pitch_filter marks the tracks off the pitch so);
-    2. up to ``max_samples_per_track`` boxes per track, evenly spaced over the track, chosen from the geometry alone
-       (boxes below ``min_box_w`` x ``min_box_h`` px or outside the frame do not crop);
-    3. one decoding pass up to the last sampled frame: the sampled boxes are cropped (``roi_align``, as in
-       ``osnet_reid``), and get their colour feature and / or OSNet-AIN embedding (``hsv_only`` / ``embedding_only``);
-    4. median per track, KMeans (or HDBSCAN) into ``K`` clusters, the ``num_teams`` largest are the teams.
-
-    Output ``teams_data``: ``{frame_time_ms: {track_id: label}}`` for every frame of a clustered track, with label
-    0..num_teams-1 for a team (largest first) and -1 for no team (another cluster, or too few crops). The frontend
-    merge writes ``label + 3`` (``TeamId.TEAM_LEFT`` + label) and ``TeamId.BYSTANDER`` for -1 into the tracklets.
-    """
+    Output ``teams_data``: ``{frame_time_ms: {track_id: label}}``, label 0..num_teams-1 (largest first) or -1."""
 
     def __init__(self, config=None, **kwargs):
         super().__init__(config, **kwargs)

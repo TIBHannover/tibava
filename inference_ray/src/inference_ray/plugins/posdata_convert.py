@@ -33,16 +33,6 @@ provides = {
     "pos_data": PositionData,
 }
 
-"""
-Conversion returns a JSON with player data sorted by timestamp.
-JSON is native to JavaScript and should be faster than any tensorial or numPy NDarray representation,
-which again would require some special libraries to interpret/parse them in the frontend.
-
-# TODO: Maybe stream data chunk by chunk? In general, this would be useful especially when we run into data transfer/memory overhead issues.
-JSON responses can get quite large, already reduced redundancy by introducing a meta dict and a more compact list-based representation.
-Could use floodlight import and scavenge the results.
-Compression algorithms (frontend decoder)? 
-"""
 @AnalyserPluginManager.export("posdata_convert")
 class PosDataConvert(
     AnalyserPlugin,
@@ -116,39 +106,7 @@ class PosDataConvert(
         from io import StringIO
         from lxml import etree
 
-        # --- old parsing
-        # DFL_XSL = """
-        # <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
-        #     <xsl:output method="xml" omit-xml-declaration="no" indent="yes"/>
-        #     <xsl:strip-space elements="*"/>
-        #     <xsl:template match="/PutDataRequest">
-        #         <xsl:copy>
-        #             <xsl:apply-templates select="//Positions"/>
-        #         </xsl:copy>
-        #     </xsl:template>
-        #     <xsl:template match="Frame">
-        #         <record>
-        #             <timestamp><xsl:value-of select="@T"/></timestamp>
-        #             <player_id><xsl:value-of select="../@PersonId"/></player_id>
-        #             <team_id><xsl:value-of select="../@TeamId"/></team_id>
-        #             <game_section><xsl:value-of select="../@GameSection"/></game_section>
-        #             <pos_x><xsl:value-of select="@X"/></pos_x>
-        #             <pos_y><xsl:value-of select="@Y"/></pos_y>
-        #         </record>
-        #     </xsl:template>
-        # </xsl:stylesheet>
-        # """
-
-        # df = pd.read_xml(
-        #     t_data,
-        #     stylesheet=StringIO(DFL_XSL),
-        #     xpath='//record'
-        # )
-        # df[df.columns[0]] = df[df.columns[0]].apply(lambda x: int(datetime.fromisoformat(x).timestamp()*1000))
-        # df["game_section"] = df["game_section"].replace("firstHalf", 1)
-        # df["game_section"] = df["game_section"].replace("secondHalf", 2)
-        
-        # --- new parsing
+        # --- parsing
         data_records = []
         for _, frame_set in etree.iterparse(t_data, tag="FrameSet"):
             frames = frame_set.findall("Frame")
@@ -366,21 +324,6 @@ class PosDataConvert(
                             )
                         interp = np.round(interp, decimals=2)
                         
-                        # --- custom implementation
-                        # diffs = subsampled[1:] - subsampled[:-1]
-                        # diffs = np.vstack([diffs, np.array([0.,0.])])
-                        # d_xy = diffs / step_size
-
-                        # interp = np.zeros_like(actualp)
-                        # interp[0::step_size] = subsampled  # place knowns (actual data)
-                        # for step in range(1, step_size):
-                        #     if interp[step-1::step_size].shape[0] != d_xy.shape[0]:
-                        #         d_xy = d_xy[:-1]
-                        #     interp_pts = interp[step-1::step_size] + d_xy  # missing 1 value; last point is missing, so pad it
-                        #     if interp[step::step_size].shape[0] != interp_pts.shape[0]: # remove last diff
-                        #         interp_pts = interp_pts[:-1]
-                        #     interp[step::step_size] = interp_pts
-                    
                         # compute deviation
                         err_dist = np.sqrt(np.sum((actualp - interp)**2, axis=1))  # euclidean distances
                         is_interp = np.ones(N, dtype=bool)
@@ -468,21 +411,7 @@ class PosDataConvert(
             # entity_kind is no longer needed in the per-frame payload (kind is derivable from team_id).
             df = df.drop('entity_kind', axis=1)
 
-            # --- old dict conversion
-            # grouped_data = df.groupby(
-            #     'timestamp', group_keys=False
-            # ).apply(
-            #     # lambda x: x.to_dict(orient='records'),
-            #     # NOTE: numpy solution, faster but upcasts every value to float...
-            #     # lambda x: x.to_numpy().tolist(),
-            #     lambda x: [list(row) for row in x.itertuples(index=False)],
-            #     include_groups=False
-            # )
-            # py_dict = grouped_data.to_dict()
-            # for i, k in enumerate(list(py_dict.keys())):  # reindex grouped data to correct for 
-            #     py_dict[corrected_series[i]] = py_dict.pop(k)
-            
-            # --- new dict conversion
+            # --- dict conversion
             self.update_callbacks(callbacks, progress=0.85)
             df = df.dropna(subset=['pos_x', 'pos_y'])
             grouped_data = {}

@@ -6,23 +6,8 @@ from .tracker import Tracker, track_frame, detections_xyxy_conf
 
 
 class ByteTrack(Tracker):
-    """ BYTE:
-    - Matches the high score detection boxes to the tracklets based on motion similarity or appearance similarity.
-    - Adopts Kalman filter to predict future location of tracklets in the next frame.
-    - Similarity can be computed by the IoU or Re-ID feature distance of the predicted box and the detection box.
-    - First matching is performed, then second matching between unmatched tracklets, and low score detection boxes using same motion similarity.
-    - Removes false-positives with no association.
-
-    - Detection by tracking: Fuses the predicted boxes with the detection boxes to enhance the detection results.
-        - Many occluded objects can be correctly detected but have low scores.
-        - To reduce missing detections and keep the persistence of trajectories, keep all detection boxes and associate across every of them.
-
-    - Location and motion similarity are accurate in the short-range matching.
-    - Appearance similarity are helpful in the long-range matching -> ReID when object was occluded
-        - can be measured by the cosine similarity of the Re-ID features
-        - e.g. DeepSORT -> extracts appearance features from detection boxes
-        - After similarity computation, matching strategy assigns identities to the objects
-    """
+    """BYTE association: high-score detections first, then low-score ones against the unmatched tracklets
+    (docs/components/inference/tracking.md, ByteTrack)."""
 
     def __init__(
         self,

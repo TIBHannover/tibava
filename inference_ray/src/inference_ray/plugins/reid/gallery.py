@@ -79,13 +79,8 @@ class Gallery:
 
 
 class ProtoGallery:
-    """ Online ReID gallery with:
-        - L2-normalized features.
-        - One EMA prototype per identity.
-        - One recent-feature cache per identity.
-        - Conservative update policy with match/update thresholds.
-        - Ambiguity margin on best vs second-best score.
-    """
+    """Online ReID gallery: L2-normalised features, one EMA prototype and a recent-feature cache per identity,
+    conservative match/update thresholds and an ambiguity margin."""
     def __init__(
         self,
         match_threshold: float = 0.72,
@@ -113,13 +108,8 @@ class ProtoGallery:
         self.last_seen: Dict[int, int] = {}      # pid -> frame_idx
 
     def _score_matrix(self, feats: np.ndarray, pids: List[int]) -> np.ndarray:
-        """Blended prototype+cache cosine score for every (feat, pid) pair.
-
-        ``feats`` must already be L2-normalized (so must the stored prototypes
-        and cache entries). Equivalent to calling ``_similarity_to_pid`` for
-        each pair, but computed as two matmuls plus a short per-id loop instead
-        of an ``n * m`` Python loop that re-stacks each id's cache every time.
-        """
+        """Blended prototype+cache cosine score for every (feat, pid) pair; ``feats`` must be L2-normalised.
+        Same result as ``_similarity_to_pid`` per pair, vectorised."""
         n = len(feats)
         m = len(pids)
         if n == 0 or m == 0:

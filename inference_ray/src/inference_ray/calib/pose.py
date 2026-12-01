@@ -1,8 +1,4 @@
-"""Focal length and pose of a static camera from clicked pitch keypoints.
-Initialized from a homography of the undistorted points with a plane decomposition, then a robust fit of f,
-rotation and camera center from several start focal lengths; 
-``fit_raw`` refines it in raw frame px through any lens.
-"""
+"""Focal length and pose of a static camera from clicked pitch keypoints. See docs/components/inference/calibration.md (Pose)."""
 from typing import Dict, Optional
 
 import cv2
@@ -16,11 +12,8 @@ ROBUST_PX = 3.0                                 # soft-L1 scale of the pixel los
 
 
 def decompose(H_pitch2img: np.ndarray, K: np.ndarray, pts_pitch: np.ndarray):
-    """World(pitch) --> camera rotation and camera center (pitch frame) of a plane homography.
-
-    The overall sign of the decomposition is ambiguous; it is chosen so that the given
-    ground points lie in front of the camera (the pitch origin itself may be behind it).
-    """
+    """World(pitch) -> camera rotation and camera centre (pitch frame) of a plane homography; the sign is chosen
+    so that the given ground points lie in front of the camera."""
     A0 = np.linalg.inv(K) @ H_pitch2img
     A0 = A0 / np.linalg.norm(A0[:, 0])
     X = np.c_[pts_pitch, np.zeros(len(pts_pitch))]

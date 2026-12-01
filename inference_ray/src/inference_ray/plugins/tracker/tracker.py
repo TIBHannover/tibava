@@ -5,15 +5,8 @@ from typing import Any, Dict, List
 
 
 class Tracker(ABC):
-    """Interface of the player trackers run by ``object_tracker`` .
-
-    - ``process`` tracks a sequence of frames and appends one ``track_frame`` dict per input frame to ``self.state``.
-    - ``finalize`` runs once after the last frame: the offline refinements over the whole clip configured in the
-      parameters (``gta_link``, ``interpolation``; ``refine.py``) replace ``self.state`` there.
-
-    GTA-Link embeds the output boxes while their frame is in memory, so ``process`` gets the frames as well
-    (``inputs['frames']``, HWC uint8 RGB) and passes each to ``_record``.
-    """
+    """Interface of the player trackers run by ``object_tracker``: ``process`` appends one ``track_frame`` per
+    input frame to ``self.state``; ``finalize`` runs the offline refinements (docs/components/inference/tracking.md, Refinement)."""
 
     def __init__(self, tracker_params: Dict[Any, Any], device: str = "cuda", **kwargs):
         if device != "cpu":

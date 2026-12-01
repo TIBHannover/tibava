@@ -1,23 +1,4 @@
-"""Constrained re-linking of the pieces of a crossing cut (``crossings.py``), 
-in place of GTA-Link's connect step (``refine.GTALink``, ``gta_link.relink``).
-
-GTA-Link's connect step (``gta_link.refine_tracklets.merge_tracklets``) is a greedy agglomerative clustering: the
-closest pair of tracklet groups by mean cosine distance merges first, as long as it is below a threshold and the
-two never share a frame. Its spatial check compares exit and entry points with the *whole image range* of all boxes
-(``spatial_factor`` 1), so in practice it never rejects a pair. 
-
-``relink`` keeps that clustering and adds:
-- ``team``: a cannot-link rule. Each piece's team is a K=2 KMeans on the pieces' mean embeddings; a group's team is
-  the length-weighted vote of its pieces, and groups whose votes disagree confidently (margin >= ``team_margin``)
-  never merge.
-- ``reassign``: the greedy merge leaves mixed leftover groups (pieces of several players chained together) that share
-  frames with every player's main group, so the no-overlap rule keeps their pieces out of it. The groups of at least
-  ``anchor_min_frames`` frames stay as anchors, the others are dissolved, and each of their pieces joins the closest
-  anchor it may join (``_reassign``).
-
-With both off, ``relink`` gives exactly GTA-Link's connect step (whose spatial check never rejects at
-``spatial_factor`` >= 1, and is not reproduced).
-"""
+"""Constrained re-linking of the pieces of a crossing cut, in place of GTA-Link's connect step. See docs/components/inference/tracking.md (Re-linking)."""
 
 import heapq
 from dataclasses import dataclass
@@ -91,12 +72,8 @@ def _absorb(a: _Group, b: _Group):
 
 
 class _Candidates:
-    """The pairs of one group ``i`` (built at merge step ``created``), sorted by (distance, partner), 
-    held as a buffer of the next ``size`` entries and refilled from a fresh distance row when it runs out.
-
-    A pair is valid while its partner is alive and unchanged since ``created`` (``changed[j] <= created``); the
-    group's own candidates are void once it changes, as its distances do. The initial candidates of group i are
-    the pairs (i, j > i), the candidates after a merge every other group, as GTA-Link pushes them."""
+    """The pairs of group ``i`` (built at merge step ``created``) sorted by (distance, partner), buffered and
+    refilled from a fresh distance row; a pair is valid while its partner is unchanged since ``created``."""
     __slots__ = ("i", "created", "initial", "d", "j", "pos", "last", "complete")
 
     def __init__(self, i: int, created: int, initial: bool):
@@ -106,15 +83,8 @@ class _Candidates:
 
 
 def _agglomerate(G: list, cfg: RelinkCfg, thres: float, buffer: int = 64) -> list:
-    """GTA-Link's greedy merge (closest pair first, below ``thres``, ties to the first pair) with ``_feasible`` as the
-    cannot-link test; an infeasible pair is out until one of the two changes, as in GTA-Link. 
-    Returns the surviving groups.
-
-    Pushing every pair below the threshold on one heap, as GTA-Link does, takes memory and time quadratic in the
-    number of groups (teammates' embeddings are close, so most pairs are below it: tens of millions of pairs for a
-    90-minute match). Here the heap holds one entry per group, the closest of its ``_Candidates``; the merge order
-    and result are the same, because the pairs come off in the same (distance, lower index, higher index) order and
-    every distance comes from the same full-matrix product."""
+    """GTA-Link's greedy merge (closest pair first, below ``thres``) with ``_feasible`` as the cannot-link test.
+    Returns the surviving groups. Why one heap entry per group: docs/components/inference/tracking.md (Re-linking)."""
     n = len(G)
     if n < 2:
         return list(G)

@@ -1,19 +1,4 @@
-"""Prior-free lens self-calibration.
-
-The lens is an angular polynomial, ``r_u = tan(p(r_d))`` 
-with ``r`` the radius from the content center divided by the content width. 
-``fit_angular_lens_anchored`` fits its shape and one plane homography jointly so that every
-detected marking point, undistorted, lies on its pitch marking mapped into the image 
-(point-line distance for lines, Sampson distance to the conic for circles), 
-with the clicks pinning the homography. Markings the pitch model puts elsewhere than they 
-are painted are dropped first. The constant and linear coefficients stay fixed:
-the linear one only sets the overall zoom, which the focal length absorbs.
-
-``self_calibrate`` starts from a pinhole and alternates detecting the markings 
-around the current lens's projection and refitting the lens, until the detected marking set 
-stops growing. ``physical_gauge`` then moves the zoom into the lens, once a pose fit has 
-measured the focal length, so the lens's angles and ``K_new`` are physical.
-"""
+"""Prior-free lens self-calibration. See docs/components/inference/calibration.md (Solver)."""
 import logging
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
@@ -131,19 +116,8 @@ def fit_angular_lens_anchored(elements: List[Tuple[str, np.ndarray, np.ndarray]]
                               canvas: Tuple[float, Tuple[int, int]], config: Optional[AngularSolverConfig] = None,
                               keypoint_weight: float = 1.0, outlier_px: float = 3.0, out_scale="auto"
                               ) -> AngularLensModel:
-    """Fit the angular polynomial and one plane homography (pitch -> undistorted image) jointly, so that every
-    detected marking point, undistorted, lies on its pitch marking mapped into the image.
-
-    ``elements``: ``(name, content px (N, 2), geometry)`` per marking, geometry a homogeneous pitch line ``(3,)``
-    or a circle conic ``(3, 3)`` in pitch metres (``element_geometry``). ``keypoints``: clicked ``(content px,
-    pitch xy)``; they initialise the homography and enter the cost with ``keypoint_weight``. ``init_poly``
-    (``poly_from_lens``) is both the start and the weak prior; its linear coefficient fixes the free zoom.
-    ``canvas``: ``(f, (W, H))`` of the undistorted image, the guide lens's: the zoom is the guide's.
-
-    A marking whose median residual exceeds ``outlier_px`` under the initial lens, with the homography fitted to
-    the keypoints and all markings, is dropped first: it is painted elsewhere than the pitch model puts it, and a
-    straight line in the wrong place would bend the lens to compensate.
-    """
+    """Fit the angular polynomial and one plane homography (pitch -> undistorted image) jointly to the detected
+    marking points. Inputs and the outlier rule: docs/components/inference/calibration.md (Anchored fit)."""
     config = config or AngularSolverConfig()
     w, h = content_wh
     c = np.array([(w - 1) / 2.0, (h - 1) / 2.0])
@@ -268,19 +242,9 @@ def _round_trip_px(lens: AngularLensModel, grid: np.ndarray) -> float:
 
 def physical_gauge(lens: AngularLensModel, f: float, extra_degree: int = 2, inverse_degree: int = 12,
                    samples: int = 3000, r_valid: Optional[float] = None) -> Tuple[AngularLensModel, Dict[str, float]]:
-    """``lens`` rewritten so that its angles are the physical ray angles, for a pose fitted with focal length ``f``
-    (px) on its undistorted canvas. Returns the new lens and ``{scale, undistort_change_px, round_trip_old_px,
-    round_trip_new_px}``.
-
-    The anchored fit fixes the zoom as a gauge: its ``tan(undist_poly(r))`` is the physical ``tan(angle)`` divided
-    by ``s = K_new f / f``. This moves ``s`` into the lens (``undist_poly(r) -> arctan(s tan(undist_poly(r)))``)
-    and the canvas focal becomes ``f``; every canvas pixel keeps its ray. The new ``undist_poly`` is a refit,
-    ``extra_degree`` higher, weighted by ``1 / cos^2`` (canvas px per radian); ``dist_poly`` is refitted as its
-    inverse with degree ``inverse_degree`` up to the content corner.
-
-    ``r_valid`` (sportvid addition, see ``valid_region``): when the lens folds back or reaches the angle limit inside
-    the frame, both fits and the statistics stop at this radius (normalised like ``r_d``), where the mapping is still
-    one-to-one; past it nothing is mapped."""
+    """``lens`` rewritten so that its angles are the physical ray angles for a pose with focal length ``f``.
+    Returns the new lens and ``{scale, undistort_change_px, round_trip_old_px, round_trip_new_px}``.
+    See docs/components/inference/calibration.md (Physical gauge)."""
     s = float(lens.K_new[0, 0]) / float(f)
     w, h = lens.size
     r_corner = 0.5 * np.hypot(w, h) / float(lens.K[0, 0])
@@ -324,14 +288,9 @@ def physical_gauge(lens: AngularLensModel, f: float, extra_degree: int = 2, inve
 
 
 def valid_region(lens: AngularLensModel, max_ray_deg: float = _AUTO_MAX_RAY_DEG) -> Dict:
-    """Where ``lens`` maps image radius to ray angle one-to-one: up to the first radius at which the angle stops
-    growing or reaches ``max_ray_deg``. With markings only in part of the image, the polynomial is extrapolated
-    elsewhere and can fold back or run towards 90 deg inside the frame, typically in the corners; points past this
-    radius can't be mapped.
+    """Where ``lens`` maps image radius to ray angle one-to-one (docs/components/inference/calibration.md, Valid region).
 
-    Returns ``radius`` (normalised like ``r_d``, by ``K``'s focal length), ``ray_angle`` there (rad), ``fraction`` of
-    the content frame inside it and ``complete`` (the whole frame is valid), plus ``reason`` and ``kind`` (``fold`` /
-    ``steep``) if not."""
+    Returns ``radius``, ``ray_angle``, ``fraction``, ``complete``, and ``reason`` / ``kind`` if incomplete."""
     w, h = lens.size
     f = float(lens.K[0, 0])
     r_corner = 0.5 * np.hypot(w, h) / f
@@ -412,17 +371,8 @@ def _round_score(meta: Dict, max_rms_px: float) -> Tuple[int, float]:
 def self_calibrate(frames: List[np.ndarray], raw: np.ndarray, pitch_xy: np.ndarray, pitch: SoccerPitch,
                    rect: Tuple[int, int, int, int], params: Optional[Dict] = None, progress=None
                    ) -> Tuple[AngularLensModel, List[Dict]]:
-    """A lens from the clicks ``raw`` (frame px) of the keypoints ``pitch_xy`` (pitch frame), the pitch model and
-    the markings painted in ``frames`` (static camera, content region ``rect``). Returns the lens and one log entry
-    per round.
-
-    Round 1 starts from a pinhole (f = half the content width). Each round fits f + pose under the current lens,
-    detects the markings around that projection and refits the lens; the next round searches around the new lens.
-    A pinhole guide misses the curved outer lines and makes them look misplaced, so round 1 keeps markings up to
-    ``first_round_outlier_px`` off and later rounds apply ``outlier_px`` under the current lens. Stops after
-    ``rounds`` or once the detected marking points stop growing, and returns the round whose lens fits the most
-    marking points within ``outlier_px`` (``_round_score``), not necessarily the last: a round can lose markings
-    the previous one fitted."""
+    """A lens from the keypoint clicks ``raw`` (frame px) of ``pitch_xy`` and the markings painted in ``frames``.
+    Returns the lens and one log entry per round. The rounds: docs/components/inference/calibration.md (Self-calibration rounds)."""
     params = {**DEFAULT_PARAMETERS, **(params or {})}
     off, content = np.array(rect[:2], dtype=np.float64), tuple(int(v) for v in rect[2:])
     lines, curves = straight_lines(pitch), pitch_curves(pitch)

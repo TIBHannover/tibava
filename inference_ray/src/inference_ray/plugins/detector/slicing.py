@@ -1,18 +1,4 @@
-"""
-SAHI-style sliced inference (Akyon et al., "Slicing Aided Hyper Inference and Fine-tuning for Small Object Detection",
-https://arxiv.org/abs/2202.06934), independent of the detector backend.
-
-A frame is cut into overlapping tiles. Each tile runs through the backend's own preprocess / run_inference, so a
-tile of about the model's input size is detected at (close to) native resolution, instead of the whole frame being
-shrunk to it (RF-DETR-L at 560 px turns a 13 px ball of a 1920 px frame into ~4 px). Tile boxes are shifted back
-into frame pixels, optionally joined by a whole-frame pass that keeps large objects intact, and merged across
-tiles. ``SlicedDetector`` wraps any detector wrapper of this package (``detector_params.sahi``).
-
-Two options target objects larger than the tile overlap allows to be cut cleanly, such as players: ``tiles`` runs only
-some tiles of the grid (e.g. the top row, where a fixed side camera sees the far half of the pitch), and
-``drop_border_px`` drops the partial box of an object cut by an inner tile border before the merge. Tiles that
-overlap by more than an object's size show it whole in a neighbouring tile or in the whole-frame pass.
-"""
+"""SAHI-style sliced inference, independent of the detector backend. See docs/components/inference/detection.md (Sliced inference)."""
 
 from __future__ import annotations
 
@@ -99,12 +85,7 @@ class SliceConfig:
 
 
 def _starts(size: int, tile: int, overlap: float) -> list[int]:
-    """
-    Tile offsets along one axis: as many tiles as SAHI uses for this overlap, spread evenly from border to border.
-    SAHI instead steps by the nominal stride and shifts the last tile back onto the border, which can leave the
-    last two tiles almost on top of each other (1920 px at 560 / 0.2: offsets 1344 and 1360); here `overlap` is
-    a lower bound and the surplus is shared by all neighbours.
-    """
+    """Tile offsets along one axis, spread evenly so that ``overlap`` is a lower bound (docs/components/inference/detection.md, Tile grid)."""
     if tile >= size:
         return [0]
     step = max(1, tile - int(round(overlap * tile)))
@@ -118,11 +99,7 @@ def slice_grid(
     slice_size: tuple[int, int],
     overlap: tuple[float, float],
 ) -> list[tuple[int, int, int, int]]:
-    """
-    Overlapping tiles covering a (height, width) image, as (x0, y0, x1, y1) in row-major order.
-
-    All tiles have the same size, min(slice_size, image size) per axis, so they stack into one batch.
-    """
+    """Equal-size overlapping tiles covering a (height, width) image, as (x0, y0, x1, y1) in row-major order."""
     th, tw = min(slice_size[0], height), min(slice_size[1], width)
     return [
         (x, y, x + tw, y + th)
@@ -138,11 +115,8 @@ def shift_detection(det: dict, x0: int, y0: int) -> dict:
 
 
 def at_inner_border(det: dict, tile: tuple[int, int, int, int], frame_hw: tuple[int, int], tol: float) -> bool:
-    """
-    Whether a tile detection (in frame pixels) lies within ``tol`` px of a border of its tile that is not on the frame
-    edge: the partial box of an object the border cuts. Backends clip boxes to their input, so such a box ends on
-    the border itself.
-    """
+    """Whether a tile detection (frame px) lies within ``tol`` px of an inner border of its tile, i.e. is the
+    partial box of an object the border cuts."""
     x0, y0, x1, y1 = np.asarray(det["xyxy"], dtype=np.float64).reshape(4)
     tx0, ty0, tx1, ty1 = tile
     h, w = frame_hw
@@ -175,13 +149,8 @@ def _greedy_groups(boxes: np.ndarray, scores: np.ndarray, metric: str, threshold
 
 
 def merge_detections(dets: list[dict], cfg: SliceConfig) -> list[dict]:
-    """
-    Merge the tile and whole-frame detections of one frame (all in frame pixels).
-
-    A box cut by a tile border overlaps the full box mostly by its own area, hence the IoS default: with NMM
-    the group becomes the union of its boxes (the uncut extent), with the top box's score and class; with NMS
-    only the top box is kept.
-    """
+    """Merge the tile and whole-frame detections of one frame (frame px): NMM unions or NMS keeps the top box
+    (docs/components/inference/detection.md, Merging)."""
     if len(dets) < 2:
         return list(dets)
 
@@ -208,13 +177,8 @@ def merge_detections(dets: list[dict], cfg: SliceConfig) -> list[dict]:
 
 
 class SlicedDetector:
-    """
-    A detector wrapper (YoloX, YoloUltralytics, RFDetr) with sliced inference, behind the same interface:
-    ``preprocess`` / ``run_inference`` append one list of detections per frame to ``state``, boxes in frame pixels
-    (``frame_shape``). Every frame is cut into overlapping tiles that go through the backend's preprocess /
-    run_inference like frames would, plus the whole frame when ``full_frame`` is set; the detections are moved
-    into frame pixels and merged per frame.
-    """
+    """A detector wrapper (YoloX, YoloUltralytics, RFDetr) with sliced inference behind the same interface
+    (``preprocess`` / ``run_inference``, boxes in frame px). See docs/components/inference/detection.md (Sliced inference)."""
 
     def __init__(self, detector, cfg: SliceConfig, batch_size: int = 1):
         self.detector = detector

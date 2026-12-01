@@ -1,23 +1,5 @@
-"""Deep-EIoU (Huang et al., "Iterative Scale-Up ExpansionIoU and Deep Features Association for Multi-Object
-Tracking in Sports", WACV-W 2024), re-implemented for SportVid.
-The upstream repository (hsiangwei0903/Deep-EIoU) has no license, so none of its code is used here.
-
-* Association compares a track's *last detection box* with the detections, both enlarged by the expansion
-  scale (Expansion IoU), not a motion prediction. High-score detections are matched in two iterations with
-  growing expansion (0.7, then 0.8); the IoU cost is fused with the cosine distance of the appearance
-  embeddings (halved, gated by ``appearance_thresh`` and by ``proximity_thresh`` on the EIoU cost).
-* Low-score detections (``track_low_thresh`` < score < ``track_high_thresh``) are matched to the tracks still
-  unmatched by EIoU alone (expansion 0.5, cost <= 0.5); tracks lost in the first round take no part in the
-  second iteration or this round.
-* Unconfirmed tracks (a new track from a frame other than the first) are confirmed by a match in the next
-  frame or removed; new tracks start from unmatched detections >= ``new_track_thresh``.
-* The constant-velocity Kalman filter (center x, y, width, height) is initiated on activation and corrected only
-  when a lost track is re-found; no prediction step runs. Its box is used only to drop duplicate tracked / lost
-  pairs (IoU > 0.85). Output boxes are the last detection boxes (``last_tlwh``).
-* Expanded boxes grow by floor((2 e + 1) * size / 2) on each side, and IoU uses the inclusive pixel convention
-  (+1 on widths and heights).
-* The appearance embedding of a track is an exponential moving average (0.9) of its L2-normalised detection
-  embeddings.
+"""Deep-EIoU (Huang et al., WACV-W 2024), re-implemented: the upstream repository has no license, so none of
+its code is used. Behaviour: docs/components/inference/tracking.md (Deep-EIoU).
 """
 
 import logging
@@ -335,12 +317,8 @@ def _drop_duplicates(tracked: List[_Track], lost: List[_Track]):
 
 # ---------------------------------------------------------------------------------------------------------------
 class DeepEIoU(Tracker):
-    """Deep-EIoU behind the ``Tracker`` interface (SportsMOT setting).
-
-    Detections with score > ``track_low_thresh`` are embedded (``appearance.ReIDEncoder``); frames without
-    detections skip the association, so tracks do not age there and no boxes are written for them (as upstream's
-    ``sport_track.py``). Output boxes are the last detection boxes, filtered by ``min_box_area`` only.
-    """
+    """Deep-EIoU behind the ``Tracker`` interface (SportsMOT setting); frames without detections skip the
+    association, and output boxes are the last detection boxes."""
 
     def __init__(self, tracker_params: Dict[Any, Any], device: str = "cuda", **kwargs):
         super().__init__(tracker_params, device, **kwargs)

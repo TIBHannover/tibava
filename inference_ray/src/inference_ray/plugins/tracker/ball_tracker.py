@@ -1,148 +1,6 @@
-"""
-Single-ball tracker.
+"""Single-ball tracker: picks at most one ball per frame from the clip's ball detections.
 
-Integration with SportVid:
-
-* Frame-based parameters are given at ``REFERENCE_FPS`` (30) and scaled to the decoding rate (``scale_to_fps``).
-  Below ``min_fps`` the tracker is not ``usable``; ``object_tracker`` then writes the ball candidates untracked.
-* The caller passes only ball-class detections (``detections``), in frame pixels; there is no class filter here.
-
-There is at most one ball in play, so this is not multi-object tracking: per frame the ball
-detections are *candidates*, and the tracker picks at most one of them as the ball. It works on the
-full candidate list of the clip (post-hoc, after the frame loop), in two stages:
-
-1. **Global linking**: short tracklets, decoy spots left out (below), then one best path through them for the
-   whole clip.
-2. **Segment refinement**: per track segment a confidence-weighted RTS smoother validates the weak
-   detections, finds kick corners and fills gaps.
-
-Given the camera's motion it also handles a moving camera (below).
-
-Detection confidence is used throughout, so a weak false positive cannot hijack the track while the real
-ball is unseen:
-
-* Gate: it grows by ``gate_growth_px`` per missed frame, but only in proportion to the candidate's
-  confidence (0 at ``min_conf``, full at ``init_conf``). A weak candidate is only accepted near the
-  prediction (``gate_px``), however long the ball has been missing.
-* Kalman update: measurement noise ``meas_px / conf`` -- a weak detection barely moves the filter.
-* Weak candidates on the upper part of a player box (``tentative_skip_body``: head / torso clutter) start
-  no tracklet -- the ball is at the feet or in the air, rarely in front of a torso.
-
-Global linking
---------------
-Association is solved for the whole clip instead of greedily frame by frame:
-
-* **Tracklets**: short, unambiguous chains of candidates, each with its own constant-velocity Kalman
-  filter (any number in parallel; every unclaimed candidate starts one, except weak ones on a
-  player's upper body, ``tentative_skip_body``). A candidate joins a chain inside the gate
-  (``gate_px`` + ``gate_growth_px`` per unseen frame, scaled by confidence; + ``kick_vel_px`` after
-  a touch), greedily by its distance to the prediction. A chain ends after ``tracklet_max_missed`` unseen
-  frames.
-  Single weak detections (fewer than ``min_tracklet_len`` and none >= ``init_conf``) are discarded.
-* **One best path** through the tracklets (dynamic programming; tracklets on the path never overlap
-  in time). Path score = sum of tracklet scores + link scores:
-
-  * tracklet: ``det_reward + log LR(conf)`` per detection minus half its innovations' squared
-    Mahalanobis distance; log LR(conf) = ``lr_scale * (logit(conf) - logit(init_conf))``;
-  * *continuation* (same segment, gap <= ``link_max_gap``): A's forward prediction lands within
-    ``gate_px + gate_growth_px * gap`` (capped at ``reacquire_max_px``) of B's backward estimate at B's
-    first frame; score ``-miss_cost`` per gap frame minus half their Mahalanobis distance. A may lose
-    up to ``link_trim_max`` *weak* trailing detections that overlap B (a coasting chain that picked up
-    clutter before the ball's next chain starts). Into a non-eligible (short, unconfirmed) B only where
-    the prediction's position sigma <= ``support_sigma_px`` -- otherwise clutter in the middle of a long
-    gap would be inserted just for its detection reward;
-  * *resume* (new segment, gap <= ``resume_max_gap``): B starts within ``reacquire_px`` of where A
-    ended (a ball at rest where it was lost) and A has no consistent continuation into B; score
-    ``-resume_cost``;
-  * *restart* / path start (new segment, any gap): only for an *eligible* tracklet -- at least
-    ``confirm_frames`` detections that fit a constant-velocity line within ``tentative_resid_px``
-    RMS and either move (>= ``min_move_px``) or are confident (mean conf >= ``init_conf``);
-    score ``-birth_cost``.
-
-  A decoy or clutter chain only wins where it out-scores the ball, and a ball that reappears far
-  away is picked up as soon as its chain is eligible (no growing re-acquisition radius).
-
-Segment refinement
-------------------
-Per track segment, a confidence-weighted Kalman (RTS) smoother runs over the whole segment; gaps of
-up to ``max_gap`` frames are filled from the smoothed path. With confident detections on both sides
-this is the straight-line (constant-velocity) motion between them. The smoothed position std is
-reported per frame as ``ball_sigma``.
-
-Kicks (sudden changes of direction) are allowed where there is evidence for them:
-
-* One-sided support: at every detection the path predicted from the *earlier* detections alone
-  (forward filter) and from the *later* ones alone (backward filter) are compared with it. A
-  kick corner lies on both -- the ball arrives along the old direction and leaves along the new
-  one. Where both agree (``outlier_px``) and the arriving and leaving velocities differ by more
-  than ``corner_dv_px`` -- and significantly, given both filters' velocity uncertainty, so an
-  unsettled estimate after a gap or at a segment end is no corner -- the velocity is reset there
-  and the path bends instead of cutting the corner.
-* Players as a hint (``player_hint``, off by default; the kick-corner test above finds kicks without players):
-  a ball within ``foot_reach`` player box widths of a player's foot point may be kicked. The smoother resets the velocity there; the tracklets widen
-  the gate after such a touch (``kick_vel_px`` extra, and full growth while the
-  ball is unseen even for weak candidates, since a kicked ball is blurred); and at the foot the later
-  side's support alone is enough to keep a weak detection (the earlier side can overshoot when
-  the ball was trapped out of sight).
-* A weak detection (< ``init_conf``) off the smoothed path (> ``outlier_px``) is kept only if it
-  is supported: by the later side and (the earlier side or a player's foot); at the end of a
-  segment (no later detection within ``max_gap``) by the earlier side. Anything else is dropped
-  as a false positive and its frame treated as a gap. A supported weak detection is corroborated,
-  so the final smoothing weights it as ``init_conf``; gap fills follow the smoothed path, shifted
-  to meet the kept detections on both sides.
-
-Decoy tracklets
----------------
-A spot where the detector calls something "ball" that never moves -- a cone, a spare ball, a marking -- yields
-tracklets that stand still, and the more steadily it is detected, the longer they get. The path search rewards
-every detection, so a decoy seen in nearly every frame outscores the real ball's broken-up tracklets and the whole
-output sits on it. Before the path search (``decoy_tracklets``, on by default), tracklets that stand still (90 % of
-their detections within ``decoy_radius_px`` of their median) are grouped by location; a group whose detections span
-``decoy_min_span`` frames or more and fill at least ``decoy_min_share`` of that span is a decoy spot, and its
-tracklets, plus any tracklet lying entirely on it, are left out of the path.
-
-Only tracklets that stand still count, so a ball that keeps passing the same image spot (in play, it moves) is never
-a decoy. ``decoy_min_span`` (60 s at 30 fps) is far longer than any rest of a ball in play (a set piece), and the
-share keeps a spot where the ball rests now and then over a match (a corner arc, the penalty spot) from qualifying.
-Clips shorter than ``decoy_min_span`` are never filtered.
-
-Frame rate and motion model
----------------------------
-Frame-based parameters are given at ``REFERENCE_FPS`` (30) and scaled to the processing rate ``fps``
-(``object_tracker`` passes its decoding rate, see ``scale_to_fps``): durations in frames by fps / 30,
-per-frame motion (px / frame) by 30 / fps, the acceleration by (30 / fps)^2, per-frame costs by 30 / fps.
-At 30 fps nothing changes.
-
-Motion model: continuous white-noise acceleration, Q_n = q [[n^3/3, n^2/2], [n^2/2, n]] per axis with
-q = ``accel_px``^2 at 30 fps: the noise injected per second does not depend on the frame rate, so the scaling
-is exact.
-
-Camera motion
--------------
-If the caller passes a camera motion (``inputs["camera_motion"]``, a ``CameraMotion`` from
-``camera_motion.py``: frame-to-frame homographies; ``None`` for a fixed camera), the tracker compensates it. All tracking geometry stays in the *current frame's* pixels, so
-every pixel parameter keeps its meaning however far the camera moves:
-
-* every Kalman step (tracklets, the refinement's filters and smoother) predicts in the previous frame and maps the state into the next one: position through the
-  homography, velocity and covariance through its Jacobian (the smoother uses the linearised step);
-* comparisons across frames (continuation and resume links, the constant-velocity checks of new chains)
-  map the earlier position into the later frame;
-* a step whose estimate failed (``CameraMotion.ok``) adds ``cam_fail_px``^2 to the position variance
-  instead of trusting a guess;
-* only the decoy rule needs one plane for the whole clip: frame 0's (the chained homographies,
-  ``CameraMotion.to_mosaic``), with ``decoy_radius_px`` converted by the local scale of that mapping. The chain
-  drifts slowly, so a decoy seen across a long camera move may split into two spots.
-
-
-State (one dict per frame):
-    {
-        "frame_id": int,
-        "ball_box": np.ndarray (4,) tlwh | None,
-        "ball_score": float,           # detection confidence; 0 when interpolated / missing
-        "ball_segment": int,           # track segment (a restart or resume starts a new one); -1 if none
-        "ball_status": "detected" | "interpolated" | "none",
-        "ball_sigma": float | None     # smoothed position std (px); None if no ball
-    }
+Algorithm, parameters and the per-frame output: docs/components/inference/tracking.md (Ball tracker).
 """
 
 import logging
@@ -198,12 +56,8 @@ _DURATION_FRAMES = ("tracklet_max_missed", "link_max_gap", "resume_max_gap", "ma
 _PER_FRAME_PX = ("gate_px", "gate_growth_px", "kick_vel_px", "corner_dv_px", "cam_fail_px")    # * k: motion per frame
 _PER_FRAME2_PX = ("accel_px",)            # * k^2: acceleration per frame^2
 _PER_FRAME_COST = ("miss_cost",)          # * k: cost per frame -> constant cost per second
-# not scaled: confidences, likelihood terms (lr_scale, det_reward, *_cost per event), distances that do not depend
-# on the frame step (outlier_px, reacquire_px, reacquire_max_px, min_move_px, support_sigma_px, decoy_radius_px),
-# shares (decoy_min_share),
-# measurement noise (meas_px, tentative_resid_px), box fractions, counts of detections (confirm_frames,
-# min_tracklet_len, link_trim_max: evidence, not durations) and min_fps
-# keys of the tracker config read elsewhere (Tracker base class: refiners)
+# all other keys are not scaled (docs/components/inference/tracking.md, Frame rate and motion model)
+# tracker config keys read by the Tracker base class (refiners)
 _OTHER_KEYS = ("gta_link", "interpolation")
 
 
@@ -275,12 +129,8 @@ def _warp_states(W: np.ndarray, X: np.ndarray, P: np.ndarray):
 
 
 class _Motion:
-    """Constant-velocity model on the ball centre, state [x, y, vx, vy], one step per frame.
-
-    ``accel_px`` is already scaled to the processing rate (``scale_to_fps``: * k^2, k = 30 / fps).
-    Continuous white-noise acceleration: Q_n = q [[n^3/3, n^2/2], [n^2/2, n]] per axis with
-    q = accel_ref^2 * k^3 = accel_px^2 / k, so the noise injected per second does not depend on fps. Measurement noise: (``meas_px`` / conf)^2. ``vel_scale`` k also scales
-    the velocity priors (initial and kick variance, given in px / frame at 30 fps)."""
+    """Constant-velocity model on the ball centre, state [x, y, vx, vy], one step per frame; parameters already
+    scaled to the processing rate. Noise model: docs/components/inference/tracking.md (Frame rate and motion model)."""
 
     def __init__(self, accel_px: float, meas_px: float, vel_scale: float = 1.0):
         k = float(vel_scale)
@@ -684,13 +534,8 @@ class BallTracker(Tracker):
                 "eligible": bool(eligible), "node": float(dscore.sum())}
 
     def _drop_decoys(self, T: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], str]:
-        """Remove the tracklets of decoy spots (see the module docstring) before the path search. A tracklet
-        stands still if 90 % of its detections lie within ``decoy_radius_px`` of their median (one plane for
-        the clip: frame 0's with camera motion, the radius converted by the mapping's local scale); still
-        tracklets with >= ``confirm_frames`` detections are grouped by location, largest first; a group is a
-        decoy spot if its first to last detection span >= ``decoy_min_span`` frames and its detections fill
-        >= ``decoy_min_share`` of that span. Removed: the group's tracklets and any tracklet whose detections
-        all lie on a decoy spot. Returns the kept tracklets and a note for the log."""
+        """Remove the tracklets of decoy spots before the path search (docs/components/inference/tracking.md, Decoy tracklets).
+        Returns the kept tracklets and a note for the log."""
         if not self.decoy_tracklets or not T:
             return T, ""
         rad = max(self.decoy_radius_px, 1e-6)

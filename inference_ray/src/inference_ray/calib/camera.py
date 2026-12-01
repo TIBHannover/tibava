@@ -1,8 +1,4 @@
-"""A pinhole camera behind a lens, in the pitch frame.
-ground (pitch metres) --pinhole--> undistorted px --distort--> content px --offset--> frame px
-``f`` / ``pp`` are the focal length and principal point of the *undistorted* image, 
-``R`` / ``C`` the world(pitch) --> camera rotation and the camera center in the pitch frame.
-"""
+"""A pinhole camera behind a lens, in the pitch frame. Frames and projection chain: docs/components/inference/calibration.md (Frames and pixels)."""
 from dataclasses import dataclass
 from typing import Tuple
 

@@ -48,7 +48,6 @@ class RFDetr():
         if self.checkpoint is not None and (
             str(self.checkpoint).strip().lower() not in {"", "none", "null"}):
                 pretrain_weights = checked_model_path(self.checkpoint)
-        # TODO: instantiate from model_path string representation.
         self.model = RFDETRLarge(
             device=self.device,
             pretrain_weights=pretrain_weights,
