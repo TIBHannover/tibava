@@ -19,6 +19,13 @@ import { useClusterTimelineItemStore } from "./cluster_timeline_item";
 
 import { useShotStore } from "./shot";
 
+function sanitizeFilenamePart(value, fallback = "export") {
+  const cleaned = String(value ?? "")
+    .trim()
+    .replace(/[\\/:*?"<>|]+/g, "_") // remove filesystem-unsafe characters
+    .replace(/\s+/g, "_");
+  return cleaned || fallback;
+}
 // useStore could be anything like useUser, useCart
 // the first argument is a unique id of the store across your application
 export const useExporterStore = defineStore("exporter", {
@@ -27,6 +34,7 @@ export const useExporterStore = defineStore("exporter", {
     return {
       exporterRuns: {},
       exporterRunPollers: {},
+      isLoading: false,
     };
   },
   getters: {},
@@ -51,12 +59,13 @@ export const useExporterStore = defineStore("exporter", {
           );
 
           if (res.data.status === "ok") {
-            const run = res.data.export_run; // The dict from ExporterRun.to_dict()
-            this.exportRuns[jobId] = run;
+            console.log(JSON.stringify(res));
+            const run = res.data.exporter_run; // The dict from ExporterRun.to_dict()
+            this.exporterRuns[jobId] = run;
 
             if (run.status === "DONE") {
               this.stopPolling(jobId);
-              await this.downloadExportResult(jobId);
+              await this.downloadExporterResult(jobId);
               this.isLoading = false;
             } else if (run.status === "ERROR" || run.status === "CANCELED") {
               this.stopPolling(jobId);
@@ -124,14 +133,25 @@ export const useExporterStore = defineStore("exporter", {
     },
     async downloadExporterResult(jobId) {
       try {
+        const run = this.exporterRuns[jobId];
+        console.log(JSON.stringify(run));
+        if (!run?.file || !run?.ext) {
+          throw new Error(`Missing file metadata for job ${jobId}`);
+        }
+
+        const ext = String(run.ext).replace(/^\./, "");
+        const baseName = sanitizeFilenamePart(run.name, `export_${jobId}`);
+        const downloadFilename = `${baseName}.${ext}`;
+
+        // 2. Download the file binary from storage
         const res = await axios.get(
-          `${config.API_LOCATION}/video/export/download/${run.id}`,
+          `${config.EXPORTS_LOCATION}/${run.file}.${ext}`,
           {
-            responseType: "blob", // Tells Axios to write binary data directly to a Blob
+            responseType: "blob",
           }
         );
 
-        // Create a temporary object URL pointing to the downloaded Blob
+        // 3. Trigger browser download with the exporter_run name
         const blob = new Blob([res.data], {
           type: res.headers["content-type"] || "application/octet-stream",
         });
@@ -139,11 +159,10 @@ export const useExporterStore = defineStore("exporter", {
 
         const link = document.createElement("a");
         link.href = url;
-        link.download = `${run.name}.${run.ext}`;
+        link.download = downloadFilename;
         document.body.appendChild(link);
         link.click();
 
-        // Clean up DOM and free browser memory
         document.body.removeChild(link);
         window.URL.revokeObjectURL(url);
       } catch (error) {

@@ -5,6 +5,7 @@ import json
 import logging
 import sys
 import traceback
+import uuid
 import zipfile
 from dataclasses import dataclass
 from enum import Enum
@@ -99,6 +100,10 @@ class VideoExportStatus(View):
                 return JsonResponse({"status": "error", "type": "not_exist"})
 
             print(exporter_run_db, flush=True)
+
+            return JsonResponse(
+                {"status": "ok", "exporter_run": exporter_run_db.to_dict()}
+            )
         except Exception:
             logger.exception("Failed to generate merged export")
             return JsonResponse({"status": "error"})

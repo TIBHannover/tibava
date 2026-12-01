@@ -3,10 +3,13 @@ import logging
 import os
 import sys
 import traceback
+import uuid
+from dataclasses import dataclass
 from typing import List, Optional
 
 from celery import shared_task
 from django.conf import settings
+from django.utils import timezone
 from tibava_data import DataManager
 
 from backend.models import ExporterRun, Video
@@ -16,6 +19,14 @@ logger = logging.getLogger(__name__)
 
 class Exporter:
     pass
+
+
+@dataclass
+class ExporterResult:
+    name: Optional[str] = None
+    file: Optional[uuid.UUID] = None
+    format: Optional[str] = None
+    error: Optional[str] = None
 
 
 class ExporterManager:
@@ -75,28 +86,32 @@ class ExporterManager:
         else:
             parameters = {}
 
-        result = {"status": True}
         exporter_run_db = ExporterRun.objects.create(
-            video=video, type=plugin, status=ExporterRun.STATUS_QUEUED
+            video=video,
+            type=plugin,
+            name=kwargs.get("name") or f"{video.name}_{plugin}",
+            parameters=parameters,
+            status=ExporterRun.STATUS_QUEUED,
         )
 
+        # Pass JSON-safe values (UUIDs as strings) for Celery serialization
         job = video_export.apply_async(
             (
                 {
                     "plugin": plugin,
                     "parameters": parameters,
-                    "video": video.id,
-                    "exporter_run": exporter_run_db.id if exporter_run_db else None,
+                    "video_id": str(video.id),
+                    "exporter_run_id": str(exporter_run_db.id),
                     "kwargs": kwargs,
                 },
             )
         )
 
-        result.update({"job_id": exporter_run_db.id})
-        return result
+        exporter_run_db.celery_task_id = job.id
+        exporter_run_db.save(update_fields=["celery_task_id", "update_date"])
 
-
-import traceback
+        print(job, flush=True)
+        return {"status": True, "job_id": exporter_run_db.id}
 
 
 @shared_task(bind=True, max_retries=None)
@@ -104,37 +119,89 @@ def video_export(self, args):
     print(args, flush=True)
     plugin = args.get("plugin")
     parameters = args.get("parameters")
-    video = args.get("video")
-    exporter_run = args.get("exporter_run")
-    kwargs = args.get("kwargs")
+    video_id = args.get("video_id")
+    exporter_run_id = args.get("exporter_run_id")
+    kwargs = args.get("kwargs") or {}
 
-    video_db = Video.objects.get(id=video)
+    video_db = Video.objects.get(id=video_id)
+    exporter_run_db = ExporterRun.objects.get(id=exporter_run_id)
 
-    exporter_run_db = ExporterRun.objects.get(id=exporter_run)
-    # this job is already started in another jobqueue https://github.com/celery/celery/issues/4400
+    # Guard against duplicate scheduling on worker reconnect
     if exporter_run_db.in_scheduler:
         logger.warning("Job was rescheduled and will be canceled")
         return
+
     exporter_run_db.in_scheduler = True
-    exporter_run_db.save()
+    exporter_run_db.celery_task_id = self.request.id
+    exporter_run_db.status = ExporterRun.STATUS_RUNNING
+    exporter_run_db.started_at = timezone.now()
+    exporter_run_db.progress = 0.0
+    exporter_run_db.save(
+        update_fields=[
+            "in_scheduler",
+            "celery_task_id",
+            "status",
+            "started_at",
+            "progress",
+            "update_date",
+        ]
+    )
 
     exporter_manager = ExporterManager()
 
-    print("TEST", flush=True)
-
     try:
-        exporter_result = exporter_manager._plugins[plugin]()(
+        exporter_result: ExporterResult = exporter_manager._plugins[plugin]()(
             parameters,
             video=video_db,
             exporter_run=exporter_run_db,
             **kwargs,
         )
 
+        # Refresh in case the plugin updated progress or fields during execution
+        exporter_run_db.refresh_from_db()
+
+        if exporter_result is None:
+            exporter_run_db.status = ExporterRun.STATUS_ERROR
+            exporter_run_db.error_message = "Exporter plugin returned no result"
+            exporter_run_db.completed_at = timezone.now()
+            exporter_run_db.save(
+                update_fields=["status", "error_message", "completed_at", "update_date"]
+            )
+            return
+
+        if exporter_result.error:
+            exporter_run_db.status = ExporterRun.STATUS_ERROR
+            exporter_run_db.error_message = exporter_result.error
+            exporter_run_db.completed_at = timezone.now()
+            exporter_run_db.save(
+                update_fields=["status", "error_message", "completed_at", "update_date"]
+            )
+            return
+
+        if exporter_result.format:
+            exporter_run_db.ext = exporter_result.format.lstrip(".")
+
+        exporter_run_db.file = exporter_result.file
+
+        exporter_run_db.status = ExporterRun.STATUS_DONE
+        exporter_run_db.progress = 1.0
+        exporter_run_db.error_message = None
+        exporter_run_db.completed_at = timezone.now()
+        exporter_run_db.save(
+            update_fields=[
+                "ext",
+                "file",
+                "status",
+                "progress",
+                "error_message",
+                "completed_at",
+                "update_date",
+            ]
+        )
+
     except Exception as e:
-        # raise e
         logging.error(f"[Analyser] {repr(e)}")
         exc_type, exc_value, exc_traceback = sys.exc_info()
-
         traceback.print_exception(
             exc_type,
             exc_value,
@@ -143,7 +210,9 @@ def video_export(self, args):
             file=sys.stdout,
         )
 
-
-@shared_task(bind=True, max_retries=None)
-def video_import(self, args):
-    pass
+        exporter_run_db.status = ExporterRun.STATUS_ERROR
+        exporter_run_db.error_message = traceback.format_exc()
+        exporter_run_db.completed_at = timezone.now()
+        exporter_run_db.save(
+            update_fields=["status", "error_message", "completed_at", "update_date"]
+        )

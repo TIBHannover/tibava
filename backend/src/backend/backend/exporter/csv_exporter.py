@@ -1,6 +1,7 @@
 import base64
 import io
 import json
+import logging
 import pathlib
 import uuid
 import zipfile
@@ -10,7 +11,7 @@ import numpy as np
 from django.conf import settings
 from tibava_data import DataManager
 
-from backend.exporter_manager import Exporter, ExporterManager
+from backend.exporter_manager import Exporter, ExporterManager, ExporterResult
 from backend.models import (
     ExporterRun,
     PluginRunResult,
@@ -39,7 +40,7 @@ class CSVExporter(Exporter):
         super().__init__()
 
         self.config = {
-            "output_path": pathlib.Path("/tmp/"),
+            "output_path": pathlib.Path("/exports/"),
             "analyser_host": settings.GRPC_HOST,
             "analyser_port": settings.GRPC_PORT,
         }
@@ -47,11 +48,12 @@ class CSVExporter(Exporter):
     def __call__(
         self,
         parameters: Dict,
-        video_id: uuid.UUID = None,
-        exporter_run_id: uuid.UUID = None,
+        video: Video,
+        exporter_run: ExporterRun,
         **kwargs,
     ):
         print("CSV", flush=True)
+        print(parameters, flush=True)
         include_category = parameters.get("include_category", True)
         use_timestamps = parameters.get("use_timestamps", True)
         use_seconds = parameters.get("use_seconds", True)
@@ -61,7 +63,7 @@ class CSVExporter(Exporter):
 
         data_manager = DataManager("/predictions/")
 
-        for timeline_db in Timeline.objects.filter(video=video_id):
+        for timeline_db in Timeline.objects.filter(video=video):
             annotations = {}
             tl_type = timeline_db.plugin_run_result
             # print(f"{timeline_db.name} --> {tl_type=}")
@@ -172,10 +174,10 @@ class CSVExporter(Exporter):
 
         # Create a temporary in-memory file to store the zip
         # buffer = io.BytesIO()
-        output_path = (
-            self.config.get("output_path")
-            / f"{video.id.hex[:6]}_{uuid.uuid4().hex[:6]}.zip"
-        )
+        #
+        name = f"{video.id.hex[:6]}_{uuid.uuid4().hex[:6]}.zip"
+        file = uuid.uuid4()
+        output_path = self.config.get("output_path") / f"{file.hex}.zip"
         with open(
             output_path,
             "wb",
@@ -192,3 +194,4 @@ class CSVExporter(Exporter):
 
                 # # Close the zip file
                 # zip_file.close()
+        return ExporterResult(name=name, file=file, format="zip")
