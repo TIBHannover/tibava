@@ -59,6 +59,7 @@ def not_requeued(run):
 
 
 def test_interrupted_run_is_queued_again_under_the_same_row(video, enqueued_tasks, published_events):
+    """A run RUNNING when its worker restarted is reset (progress 0, in_scheduler off, new task id) and enqueued again with its original payload, under the same id."""
     run = interrupted(video)
 
     assert recover_plugin_runs(Workers()) == (1, 1)
@@ -78,12 +79,14 @@ def test_interrupted_run_is_queued_again_under_the_same_row(video, enqueued_task
 
 
 def test_waiting_runs_are_queued_again_too(video, enqueued_tasks):
+    """A WAITING run whose task is gone is recovered like a RUNNING one."""
     run = interrupted(video, status=PluginRun.STATUS_WAITING, in_scheduler=False)
     assert recover_plugin_runs(Workers()) == (1, 1)
     assert len(requeues(enqueued_tasks)) == 1
 
 
 def test_second_interruption_stays_unknown(video, enqueued_tasks):
+    """A run interrupted again probably caused the crash; it stays UNKNOWN instead of being restarted in a loop."""
     run = interrupted(video, restart_count=1)
 
     assert recover_plugin_runs(Workers()) == (1, 0)
@@ -93,6 +96,7 @@ def test_second_interruption_stays_unknown(video, enqueued_tasks):
 
 
 def test_run_held_by_a_worker_is_left_alone(video, enqueued_tasks):
+    """A run that a worker still reports as active is not interrupted."""
     run = interrupted(video)
     assert recover_plugin_runs(Workers(active=[run])) == (0, 0)
     run.refresh_from_db()
@@ -114,6 +118,7 @@ def test_nothing_is_requeued_until_a_worker_of_every_queue_answers(video, enqueu
 
 
 def test_marked_run_that_is_still_running_is_not_requeued(video, enqueued_tasks):
+    """A run marked UNKNOWN by mistake (its worker answered too late) is not started a second time once its worker reports it."""
     run = interrupted(video)
     recover_plugin_runs(Workers(names=("gpu@host",)))  # io answered too late: marked by mistake
 
@@ -122,6 +127,7 @@ def test_marked_run_that_is_still_running_is_not_requeued(video, enqueued_tasks)
 
 
 def test_runs_with_uploaded_files_are_not_requeued(video, enqueued_tasks):
+    """Only the names of uploaded files are recorded and the files are gone, so the run can't be repeated."""
     run = interrupted(video, parameters={"_files": {"positions": "pos.csv"}})
     recover_plugin_runs(Workers())
     assert not_requeued(run) == "uploaded_files"
@@ -129,6 +135,7 @@ def test_runs_with_uploaded_files_are_not_requeued(video, enqueued_tasks):
 
 
 def test_runs_that_stored_results_are_not_requeued(video, enqueued_tasks):
+    """The task got as far as storing results; a second run would store them twice."""
     run = interrupted(video)
     PluginRunResult.objects.create(plugin_run=run, name="r", type=PluginRunResult.TYPE_SCALAR)
     recover_plugin_runs(Workers())
@@ -136,6 +143,7 @@ def test_runs_that_stored_results_are_not_requeued(video, enqueued_tasks):
 
 
 def test_runs_last_heard_of_before_the_window_are_not_requeued(video, enqueued_tasks, settings):
+    """After a long outage, old runs are not started out of the blue (PLUGIN_RUN_REQUEUE_WINDOW)."""
     run = interrupted(video)
     PluginRun.objects.filter(id=run.id).update(update_date=timezone.now() - timedelta(hours=30))
     recover_plugin_runs(Workers())
@@ -143,6 +151,7 @@ def test_runs_last_heard_of_before_the_window_are_not_requeued(video, enqueued_t
 
 
 def test_runs_of_an_inactive_owner_are_not_requeued(video, enqueued_tasks):
+    """A run is continued in the name of the video's owner; a deactivated owner can't start work."""
     run = interrupted(video)
     video.owner.is_active = False
     video.owner.save()
@@ -151,6 +160,7 @@ def test_runs_of_an_inactive_owner_are_not_requeued(video, enqueued_tasks):
 
 
 def test_runs_of_a_plugin_that_no_longer_exists_are_not_requeued(video, enqueued_tasks):
+    """The release that restarted no longer has the plugin."""
     run = interrupted(video, type="removed_plugin")
     recover_plugin_runs(Workers())
     assert not_requeued(run) == "unknown_plugin"
@@ -180,6 +190,7 @@ def test_run_is_validated_again_from_what_was_submitted(video, enqueued_tasks, m
 
 
 def test_parameters_the_current_serializer_rejects_are_not_sent_again(video, enqueued_tasks, monkeypatch):
+    """The submitted parameters are invalid under this release's rules; the run stays UNKNOWN with its old parameters."""
     monkeypatch.setitem(PluginManager._serializers, "fake", _Tracker)
     run = interrupted(video, parameters={"fps": 50}, request_parameters={"fps": 50})
     recover_plugin_runs(Workers())
@@ -188,12 +199,14 @@ def test_parameters_the_current_serializer_rejects_are_not_sent_again(video, enq
 
 
 def test_runs_from_before_the_submitted_parameters_were_stored_are_not_requeued(video, enqueued_tasks):
+    """Runs from before request_parameters existed can't be validated again, so they are not restarted."""
     run = interrupted(video, request_parameters=None)
     recover_plugin_runs(Workers())
     assert not_requeued(run) == "no_request_parameters"
 
 
 def test_starting_a_run_stores_what_was_submitted(video, monkeypatch):
+    """Re-queueing needs the request as submitted (request_parameters) next to the validated parameters."""
     monkeypatch.setitem(PluginManager._serializers, "fake", _Tracker)
     result = PluginManager().run("fake", video=video, user=video.owner, parameters={"fps": 5, "_files": {}})
     run = PluginRun.objects.get(id=result["plugin_run_id"])
@@ -202,6 +215,7 @@ def test_starting_a_run_stores_what_was_submitted(video, monkeypatch):
 
 
 def test_a_run_with_uploaded_files_stores_no_submitted_parameters(video):
+    """Such a run is never re-queued, so its request isn't kept; the validated parameters keep only the file names."""
     files = {"positions": {"value": "pos.csv", "path": "/tmp/x/pos.csv"}}
     result = PluginManager().run("fake", video=video, user=video.owner, parameters={"_files": files})
     run = PluginRun.objects.get(id=result["plugin_run_id"])
@@ -210,6 +224,7 @@ def test_a_run_with_uploaded_files_stores_no_submitted_parameters(video):
 
 
 def test_skipped_runs_are_decided_once(video, enqueued_tasks, monkeypatch):
+    """A run skipped once keeps its reason; later passes don't reconsider it even if it would qualify now."""
     run = interrupted(video, restart_count=1)
     recover_plugin_runs(Workers())
     PluginRun.objects.filter(id=run.id).update(restart_count=0)  # would qualify now
@@ -217,6 +232,7 @@ def test_skipped_runs_are_decided_once(video, enqueued_tasks, monkeypatch):
 
 
 def test_requeue_can_be_turned_off(video, enqueued_tasks, settings):
+    """PLUGIN_RUN_REQUEUE_WINDOW = 0: interrupted runs are only marked UNKNOWN."""
     settings.PLUGIN_RUN_REQUEUE_WINDOW = 0
     run = interrupted(video)
     assert recover_plugin_runs(Workers()) == (1, 0)
@@ -225,6 +241,7 @@ def test_requeue_can_be_turned_off(video, enqueued_tasks, settings):
 
 
 def test_failed_enqueue_leaves_the_run_for_the_next_pass(video, monkeypatch):
+    """Broker down: the restart isn't spent and no not_requeued reason is set, so the next pass tries again."""
     from backend import plugin_manager
 
     run = interrupted(video)

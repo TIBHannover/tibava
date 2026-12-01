@@ -65,6 +65,16 @@ def cancel_messages(monkeypatch):
 
 
 @pytest.fixture
+def alice(db, client):
+    """A normal user, logged in on the test ``client``."""
+    from tests.factories import make_user
+
+    user = make_user("alice")
+    client.force_login(user)
+    return user
+
+
+@pytest.fixture
 def register_plugin(monkeypatch):
     """Register a throwaway backend plugin whose __call__ is `call`, for this test only."""
     from backend.plugin_manager import PluginManager

@@ -39,6 +39,7 @@ METHODS = ["list_plugins", "upload_data", "upload_file", "run_plugin", "get_plug
 
 @pytest.mark.parametrize("method", METHODS)
 def test_a_grpc_error_marks_the_run_error(run, monkeypatch, published_events, caplog, method):
+    """For every analyser call: a gRPC failure marks the run ERROR once, tells the browser, and logs the call and the gRPC code."""
     monkeypatch.setattr(AnalyserClient, method, fail)
     published_events.clear()
 
@@ -66,6 +67,7 @@ def test_a_grpc_error_after_the_run_was_deleted_leaves_it_deleted(run, monkeypat
 
 
 def test_a_status_poll_error_marks_the_run_error(run, monkeypatch, published_events):
+    """A failing status poll marks the run ERROR, and the poll loop doesn't mark it a second time."""
     monkeypatch.setattr(AnalyserClient, "get_plugin_status", fail)
     from backend.utils import analyser_client
     import contextlib, threading

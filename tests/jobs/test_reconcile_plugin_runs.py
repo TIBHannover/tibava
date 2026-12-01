@@ -1,7 +1,6 @@
 """Startup reconciliation must never break the app and must read every inspect() format."""
 import uuid
 
-import pytest
 from django.apps import apps
 
 from backend.models import PluginRun
@@ -29,6 +28,7 @@ def test_scheduled_entries_are_unwrapped(fake_inspect, runs):
 
 
 def test_failing_inspect_changes_nothing(fake_inspect, runs):
+    """A broker that can't be asked is no proof that runs are orphaned."""
     running = runs(PluginRun.STATUS_RUNNING)
 
     class Broken(FakeInspect):
@@ -41,6 +41,7 @@ def test_failing_inspect_changes_nothing(fake_inspect, runs):
 
 
 def test_orphaned_runs_are_published_to_their_owner(fake_inspect, runs, published_events):
+    """The status change is pushed to the owner's browser, since .update() skips the post_save signal."""
     orphan = runs(PluginRun.STATUS_RUNNING)
     fake_inspect["inspect"] = FakeInspect()
     published_events.clear()  # drop the post_save event from creating the run
@@ -50,6 +51,7 @@ def test_orphaned_runs_are_published_to_their_owner(fake_inspect, runs, publishe
 
 
 def test_app_ready_does_not_touch_celery_or_the_database(fake_inspect, runs, django_assert_num_queries):
+    """AppConfig.ready() runs in every Django process; the reconciliation is a command, so ready() calls neither Celery nor the database."""
     running = runs(PluginRun.STATUS_RUNNING)
 
     class Explodes(FakeInspect):

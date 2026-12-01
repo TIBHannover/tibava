@@ -3,7 +3,8 @@ import uuid
 
 import pytest
 
-from backend.models import LensProfile, SportVidUser, Video
+from backend.models import LensProfile
+from tests.factories import make_user, make_video
 
 
 def _profile(**fields):
@@ -15,14 +16,8 @@ def _profile(**fields):
     return LensProfile.objects.create(**{**defaults, **fields})
 
 
-@pytest.fixture
-def alice(db, client):
-    user = SportVidUser.objects.create_user("alice", "a@example.org", "Correct-Horse-Battery-42")
-    client.force_login(user)
-    return user
-
-
 def test_returns_the_profile(client, alice):
+    """The entry is the profile's to_dict(), as the profile list shows it."""
     profile = _profile()
     r = client.get("/lens_profile/get", {"id": profile.id.hex}).json()
     assert r["status"] == "ok"
@@ -30,8 +25,9 @@ def test_returns_the_profile(client, alice):
 
 
 def test_with_video_adds_the_per_video_fields(client, alice):
+    """With a video, the entry also says whether the profile fits that video's resolution."""
     profile = _profile()
-    video = Video.objects.create(owner=alice, name="v", ext=".mp4", width=3840, height=2160, lens_profile=profile)
+    video = make_video(alice, width=3840, height=2160, lens_profile=profile)
     entry = client.get("/lens_profile/get", {"id": profile.id.hex, "video_id": video.id.hex}).json()["entry"]
     assert entry["compatible"] is True
     assert entry["aspect_fit"] is not None
@@ -39,6 +35,7 @@ def test_with_video_adds_the_per_video_fields(client, alice):
 
 
 def test_unsupported_profile_is_still_returned(client, alice):
+    """A video may already use a profile marked unsupported; it is returned with the reason."""
     profile = _profile(unsupported_reason="SuperView")
     entry = client.get("/lens_profile/get", {"id": profile.id.hex}).json()["entry"]
     assert entry["supported"] is False
@@ -47,19 +44,22 @@ def test_unsupported_profile_is_still_returned(client, alice):
 
 @pytest.mark.parametrize("profile_id", [uuid.uuid4().hex, "not-a-uuid"])
 def test_unknown_id(client, alice, profile_id):
+    """Unknown and malformed ids both answer not_exist, never a server error."""
     assert client.get("/lens_profile/get", {"id": profile_id}).json() == {"status": "error", "type": "not_exist"}
 
 
 def test_missing_id(client, alice):
+    """No id is a client error (missing_values)."""
     assert client.get("/lens_profile/get").json()["type"] == "missing_values"
 
 
 def test_other_users_video_is_not_exist(client, alice):
-    bob = SportVidUser.objects.create_user("bob", "b@example.org", "Correct-Horse-Battery-42")
-    video = Video.objects.create(owner=bob, name="v", ext=".mp4", width=1920, height=1080)
+    """Profiles are shared, videos are not: another user's video id reveals nothing."""
+    video = make_video(make_user("bob"))
     r = client.get("/lens_profile/get", {"id": _profile().id.hex, "video_id": video.id.hex}).json()
     assert r == {"status": "error", "type": "not_exist"}
 
 
 def test_requires_login(client, db):
+    """Lens profiles are shared between users, but only with logged-in users."""
     assert client.get("/lens_profile/get", {"id": _profile().id.hex}).json()["type"] == "not_authenticated"

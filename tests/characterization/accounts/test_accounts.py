@@ -23,12 +23,14 @@ def test_login_with_correct_password(client, alice):
 
 
 def test_login_with_wrong_password(client, alice):
+    """Pinned answer: 401 with a fixed message that doesn't say whether the user exists."""
     r = post(client, "/user/login", {"name": "alice", "password": "nope"})
     assert r.status_code == 401
     assert r.json() == {"status": "error", "type": "invalid_credentials", "message": "Invalid login credentials"}
 
 
 def test_password_change(client, alice):
+    """Changing the password with the current one works."""
     client.force_login(alice)
     r = post(client, "/user/update", {"password_current": STRONG, "password_new": "Another-Strong-Pass-7"})
     assert r.json()["status"] == "ok"
@@ -43,6 +45,7 @@ def test_register_with_existing_name(client, alice):
 
 
 def test_admin_update_returns_the_user(client, alice):
+    """The admin user/update answers the updated user, which the admin view displays."""
     admin = SportVidUser.objects.create_user("adam", "adam@example.org", STRONG)
     admin.role = "admin"
     admin.save()

@@ -1,5 +1,8 @@
-"""osnet_reid parameters: the API defaults, the UI's parameter set, the checkpoint following the model."""
+"""osnet_reid parameters (backend/serializers/osnet_reid.py): the API defaults, the UI's parameter set, and the
+checkpoint, which follows the model instead of the request."""
 import uuid
+
+import pytest
 
 from backend.serializers.osnet_reid import MODEL_CHECKPOINT, OSNetReIdentificationSerializer
 
@@ -32,35 +35,48 @@ def test_api_defaults():
 
 
 def test_ui_parameters_are_kept():
+    """Every value the frontend sends reaches the task unchanged."""
     data = validate(UI_PARAMS)
     for key, value in UI_PARAMS.items():
         if key != "object_tracker_id":
             assert data[key] == value, key
 
 
-def test_checkpoint_follows_the_model():
-    # the frontend sends osnet_x1_0's checkpoint for every model it offers
-    for model in ("osnet_ibn_x1_0", "osnet_ain_x1_0"):
-        data = validate({**UI_PARAMS, "model_name": model})
-        assert data["checkpoint"] == MODEL_CHECKPOINT[model]
+@pytest.mark.parametrize("model", ["osnet_ibn_x1_0", "osnet_ain_x1_0"])
+def test_checkpoint_follows_the_model(model):
+    """The frontend sends osnet_x1_0's checkpoint for every model it offers; the weights are loaded strictly, so
+    the server uses the one that fits the model."""
+    assert validate({**UI_PARAMS, "model_name": model})["checkpoint"] == MODEL_CHECKPOINT[model]
 
 
-def test_checkpoints_exist_under_their_real_names():
+def test_checkpoints_have_their_real_file_names():
+    """The preset paths must match the checkpoint files in /models, which end in .pth.tar."""
     assert all(path.endswith(".pth.tar") for path in MODEL_CHECKPOINT.values())
-    for bad in ("/etc/passwd", "/models/reid/osnet_ain_ms_d_c.pt.tarh"):
-        s = OSNetReIdentificationSerializer(data={"object_tracker_id": TRACKER_RUN, "checkpoint": bad})
-        assert not s.is_valid() and "checkpoint" in s.errors, bad
 
 
-def test_reid_preset_replaces_model_name_and_checkpoint():
+@pytest.mark.parametrize("checkpoint", [
+    pytest.param("/etc/passwd", id="outside_models"),
+    pytest.param("/models/reid/osnet_ain_ms_d_c.pt.tarh", id="misspelt_preset"),
+])
+def test_unlisted_checkpoints_are_rejected(checkpoint):
+    s = OSNetReIdentificationSerializer(data={"object_tracker_id": TRACKER_RUN, "checkpoint": checkpoint})
+    assert not s.is_valid() and "checkpoint" in s.errors
+
+
+def test_deit_reid_preset_replaces_model_name_and_checkpoint():
+    """The preset overrides what the UI sent, including the crop size the DeiT model was trained on."""
     data = validate({**UI_PARAMS, "reid_preset": "deit_l_sportsreid"})
     assert (data["model_name"], data["checkpoint"]) == ("deit_l_16_ls", "/models/reid/model_soup.deit_l.pth")
     assert data["reid_amp"] and (data["crop_size_x"], data["crop_size_y"]) == (224, 224)
+
+
+def test_osnet_sportsmot_reid_preset():
     data = validate({"object_tracker_id": TRACKER_RUN, "reid_preset": "osnet_sportsmot"})
     assert (data["model_name"], data["checkpoint"]) == ("osnet_x1_0", "/models/reid/sports_model.pth.tar-60")
 
 
 def test_model_name_alone_maps_to_its_preset():
+    """Older clients send only model_name; it selects the matching preset."""
     data = validate({"object_tracker_id": TRACKER_RUN, "model_name": "osnet_ibn_x1_0"})
     assert data["reid_preset"] == "osnet_ibn" and not data["reid_amp"]
     assert data["checkpoint"] == "/models/reid/osnet_ibn_ms_d_c.pth.tar"

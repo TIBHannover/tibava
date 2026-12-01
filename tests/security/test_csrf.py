@@ -37,12 +37,14 @@ def test_csrf_endpoint_sets_the_cookie(browser):
 
 
 def test_login_and_write_with_token(browser, world):
+    """The frontend's flow works end to end, across the token rotation at login."""
     login(browser, world)  # Django rotates the token on login; token() reads the new cookie
     response = post_json(browser, "/timeline/create", {"video_id": world.video.id.hex, "name": "t"})
     assert response.json()["status"] == "ok"
 
 
 def test_write_without_token_is_rejected(browser, world):
+    """A logged-in session alone is not enough to write."""
     login(browser, world)
     before = Timeline.objects.count()
     response = post_json(browser, "/timeline/create", {"video_id": world.video.id.hex, "name": "t"}, with_token=False)
@@ -51,6 +53,7 @@ def test_write_without_token_is_rejected(browser, world):
 
 
 def test_cross_site_form_post_cannot_change_a_logged_in_users_account(browser, world):
+    """The attack CSRF protection is for: another site's form posting with the user's cookie."""
     login(browser, world)
     response = browser.post("/user/update", {"params": "x"})  # no token, as a foreign site would send
     assert response.status_code == 403
@@ -58,6 +61,7 @@ def test_cross_site_form_post_cannot_change_a_logged_in_users_account(browser, w
 
 
 def test_login_without_token_is_rejected(browser, world):
+    """Login is protected too (login CSRF)."""
     browser.get("/user/csrf")
     response = post_json(browser, "/user/login", {"params": {"name": "alice", "password": "pw"}}, with_token=False)
     assert response.status_code == 403

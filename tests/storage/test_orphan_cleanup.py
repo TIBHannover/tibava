@@ -41,6 +41,7 @@ def found(**kwargs):
 
 
 def test_files_of_existing_rows_are_kept(media):
+    """Every file a video or tracking data row points to (original, archive, HLS folder, meta file) is kept."""
     video = make_video(make_user())
     tracking = TrackingData.objects.create(owner=video.owner, video=video, name="td", ext=".csv",
                                            meta_file=uuid.uuid4(), meta_ext=".xml")
@@ -113,6 +114,7 @@ def test_leftovers_of_a_row_removed_without_its_files_are_deleted(media, setting
 
 
 def test_nothing_is_deleted_when_the_rows_cannot_be_read(media, settings, monkeypatch):
+    """With the database unreachable, every file would look orphaned; the pass stops instead."""
     from backend import cleanup
 
     settings.ORPHAN_CLEANUP_DELETE = True
@@ -140,6 +142,7 @@ def test_nothing_is_deleted_against_an_empty_database(media, settings, caplog):
 
 
 def test_files_and_folders_without_a_row_are_orphans(media):
+    """Archives, partial archives and HLS folders whose id has no row are found, folders with their total size."""
     gone = uuid.uuid4().hex
     archive = put(media_path_to_file(gone, ".tar.gz"))
     partial = put(media_path_to_file(gone, ".tar.gz.partial"))
@@ -157,6 +160,7 @@ def test_young_entries_are_left_alone(media):
 
 
 def test_anything_that_is_not_an_upload_is_ignored(media):
+    """Only files in the xx/yy shard layout named after an id of that shard are candidates; anything else is left alone."""
     gone = uuid.uuid4().hex
     put(os.path.join(media, "README.txt"))
     put(os.path.join(media, f"{gone}.mp4"))                                  # flat, as video_add copies it
@@ -167,6 +171,7 @@ def test_anything_that_is_not_an_upload_is_ignored(media):
 
 
 def test_orphans_are_only_reported_by_default(media, caplog):
+    """ORPHAN_CLEANUP_DELETE off: orphans are logged, not removed."""
     orphan = put(media_path_to_file(uuid.uuid4().hex, ".mp4"))
     caplog.set_level("INFO", logger="backend")
 
@@ -192,6 +197,7 @@ def test_orphans_are_removed_when_deleting_is_on(media, settings):
 
 
 def test_the_scheduled_task_follows_the_setting(media):
+    """The beat task reports without deleting while the setting is off."""
     from backend.tasks.convert_video import cleanup_orphans
 
     orphan = put(media_path_to_file(uuid.uuid4().hex, ".mp4"))
@@ -200,6 +206,7 @@ def test_the_scheduled_task_follows_the_setting(media):
 
 
 def test_the_command_lists_and_deletes_only_on_request(media, capsys):
+    """cleanup_orphans lists by default and deletes only with --delete."""
     make_video(make_user())
     orphan = put(media_path_to_file(uuid.uuid4().hex, ".mp4"))
 
@@ -211,6 +218,7 @@ def test_the_command_lists_and_deletes_only_on_request(media, capsys):
 
 
 def test_beat_schedules_a_registered_task(settings):
+    """Guard: a typo in CELERY_BEAT_SCHEDULE would schedule a task that doesn't exist."""
     from sportvid.celery import app
     import backend.tasks  # noqa: F401
 

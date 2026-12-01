@@ -1,230 +1,158 @@
-"""Kalman ball tracker (inference_ray plugins/tracker/ball_tracker.py): linking, camera motion, frame-rate gate,
-and its backend parameters; the camera motion estimate it compensates (tracker/camera_motion.py)."""
+"""Kalman ball tracker (inference_ray/plugins/tracker/ball_tracker.py).
+
+Per frame the ball detector reports candidates. The tracker picks at most one of them as the ball, links them into
+one path for the whole clip, fills short gaps and compensates the camera's motion (the algorithm is described in
+the module docstring of ball_tracker.py). These tests feed it synthetic clips with known true positions
+(tests/plugins/ball_clips.py), so the assertions compare the output path with the truth.
+
+Its backend parameters are tested in test_object_tracker_params.py, the camera motion estimate in
+test_camera_motion.py.
+"""
 import logging
 
 import numpy as np
 import pytest
 
-from backend.serializers.object_tracker import (
-    ObjectTrackerSerializer,
-    default_camera_motion_params,
-    default_kalman_ball_params,
-)
 from inference_ray.plugins.tracker.ball_tracker import DEFAULTS, BallTracker
-from inference_ray.plugins.tracker.camera_motion import CameraMotion, CameraMotionEstimator, apply_h
+from inference_ray.plugins.tracker.camera_motion import CameraMotion
+
+from .ball_clips import (
+    GAP, camera_motion, cone_and_ball_clip, frames_on, pan_steps, rolling_ball_clip, track_centres,
+)
 
 
-def det(xy, conf=0.8, r=6.0):
-    return {"xyxy": [xy[0] - r, xy[1] - r, xy[0] + r, xy[1] + r], "conf": conf}
+def track(detections, camera=None, **params):
+    """Run the tracker with default parameters (overridden by ``params``) at 30 fps."""
+    inputs = {"detections": detections}
+    if camera is not None:
+        inputs["camera_motion"] = camera
+    return BallTracker(params).process(inputs)
 
 
-def centres(state):
-    return np.array([s["ball_box"][:2] + s["ball_box"][2:] / 2 if s["ball_box"] is not None else [np.nan] * 2
-                     for s in state])
+# -- following the ball and filling gaps -------------------------------------------------------------------------
+
+def test_a_short_gap_is_filled_and_marked_interpolated():
+    """Frames where the detector missed the ball get a position from the path around them, marked as estimated."""
+    detections, _ = rolling_ball_clip()
+    states = track(detections)
+    assert [states[i]["ball_status"] for i in GAP] == ["interpolated"] * len(GAP)
 
 
-def straight_clip(n=120, gap=range(50, 56), pan=0.0):
-    """A ball rolling at 5 px / frame, missing in ``gap``; ``pan``: the camera pans by this many px / frame
-    (image content shifts left), so the ball's image position is its world position minus the pan."""
-    world = np.c_[200 + 5.0 * np.arange(n), np.full(n, 500.0)]
-    image = world - np.c_[pan * np.arange(n), np.zeros(n)]
-    dets = [[] if i in gap else [det(image[i])] for i in range(n)]
-    return dets, image
+def test_the_path_lies_on_the_true_ball_within_a_pixel():
+    """Detected and gap-filled positions match the truth; a filter that lags or overshoots would fail here."""
+    detections, truth = rolling_ball_clip()
+    assert np.abs(track_centres(track(detections)) - truth).max() < 1.0
 
 
-def test_tracks_and_fills_a_gap():
-    dets, truth = straight_clip()
-    state = BallTracker({}).process({"detections": dets})
-    assert [s["ball_status"] for s in state[50:56]] == ["interpolated"] * 6
-    assert np.abs(centres(state) - truth).max() < 1.0
-    assert all(s["ball_sigma"] > 0 for s in state)
+def test_every_frame_with_a_ball_reports_a_position_uncertainty():
+    """ball_sigma is the smoothed position std per frame; 0 would claim an exact position."""
+    detections, _ = rolling_ball_clip()
+    assert all(s["ball_sigma"] > 0 for s in track(detections))
 
 
-def test_detections_are_taken_as_routed_without_a_class_filter():
-    dets, _ = straight_clip(gap=())
-    for frame in dets:
-        frame[0]["cls_id"] = 37          # any class: the caller already routed the ball candidates
-    state = BallTracker({}).process({"detections": dets})
-    assert all(s["ball_status"] == "detected" for s in state)
+def test_detections_of_any_class_are_used():
+    """object_tracker passes only ball candidates; a class filter here would drop the ball of a detector whose
+    ball class id differs (37 here)."""
+    detections, _ = rolling_ball_clip(gap=())
+    for frame in detections:
+        frame[0]["cls_id"] = 37
+    assert all(s["ball_status"] == "detected" for s in track(detections))
 
 
-def test_camera_pan_is_compensated():
-    pan = 8.0
-    dets, truth = straight_clip(pan=pan)
-    rel = np.tile(np.eye(3), (len(dets), 1, 1))
-    rel[1:, 0, 2] = pan                  # frame t -> frame t-1: content was pan px further right
-    tracker = BallTracker({})
-    state = tracker.process({"detections": dets, "camera_motion": CameraMotion(rel)})
-    assert [s["ball_status"] for s in state[50:56]] == ["interpolated"] * 6
-    assert np.abs(centres(state) - truth).max() < 1.0
+# -- camera motion -----------------------------------------------------------------------------------------------
+
+def test_a_pan_that_starts_while_the_ball_is_unseen_is_compensated():
+    """The camera starts panning 8 px/frame halfway through the gap, so in the image the ball's path bends where
+    nobody saw it. The gap must follow the ball's real, straight motion as seen from the panning camera.
+    Without compensation the fill is 8 px off; with the homographies applied the wrong way round, 16 px."""
+    steps = pan_steps(120, 8.0, start=GAP.start + 3)
+    detections, truth = rolling_ball_clip(steps=steps)
+    states = track(detections, camera_motion(steps))
+    assert [states[i]["ball_status"] for i in GAP] == ["interpolated"] * len(GAP)
+    assert np.abs(track_centres(states) - truth).max() < 1.0
 
 
 def test_identity_camera_motion_changes_nothing():
-    dets, _ = straight_clip()
-    a = BallTracker({}).process({"detections": dets})
-    b = BallTracker({}).process({"detections": dets, "camera_motion": CameraMotion.identity(len(dets))})
-    assert np.allclose(centres(a), centres(b))
+    """camera_motion mode "on" passes the motion of a fixed camera too (identity homographies); the path must be
+    the same as without any camera motion."""
+    detections, _ = rolling_ball_clip()
+    without = track(detections)
+    with_identity = track(detections, CameraMotion.identity(len(detections)))
+    assert np.allclose(track_centres(without), track_centres(with_identity))
 
+
+# -- parameters of older releases --------------------------------------------------------------------------------
 
 def test_removed_parameters_are_ignored_with_a_warning(caplog):
-    # online linking, the static-object filter and the pwca motion model were removed; runs recorded with them
-    # still run, with global linking
-    dets, _ = straight_clip()
+    """Runs recorded before online linking, the static-object filter and the pwca motion model were removed still
+    carry those keys. Re-running them must not fail: the keys are named in a warning and have no effect."""
+    detections, _ = rolling_ball_clip()
     with caplog.at_level(logging.WARNING):
-        old = BallTracker({"linking": "online", "static_filter": True, "motion_model": "pwca"}).process(
-            {"detections": dets})
+        old = track(detections, linking="online", static_filter=True, motion_model="pwca")
     assert "unknown tracker_params key(s) ignored: linking, motion_model, static_filter" in caplog.text
-    assert np.allclose(centres(old), centres(BallTracker({}).process({"detections": dets})), equal_nan=True)
+    assert np.allclose(track_centres(old), track_centres(track(detections)), equal_nan=True)
 
 
-def decoy_clip(n=2400, pan=0.0, decoy=(900.0, 300.0)):
-    """A still decoy (a cone) detected in every frame at ``decoy`` (world position), and a ball rolling back and
-    forth, seen in runs of 30 frames with 10-frame gaps; ``pan`` as in ``straight_clip``."""
-    t = np.arange(n)
-    ball = np.c_[300 + 200 * np.sin(t / 60.0), 600 + 100 * np.cos(t / 45.0)]
-    shift = np.c_[pan * t, np.zeros(n)]
-    dets = [([det(ball[i] - shift[i], 0.6)] if i % 40 < 30 else []) + [det(np.asarray(decoy) - shift[i], 0.8)]
-            for i in range(n)]
-    return dets, ball - shift, np.asarray(decoy) - shift
+# -- decoys: a spot the detector calls "ball" that never moves ---------------------------------------------------
+
+def test_without_the_decoy_rule_the_path_sits_on_the_cone():
+    """Why the decoy rule exists: the path search rewards every detection, so a cone detected in every frame
+    outscores the real ball, which is seen only in runs."""
+    detections, _, cone = cone_and_ball_clip()
+    assert frames_on(track(detections, decoy_tracklets=False), cone) > len(detections) // 2
 
 
-def on_decoy(state, decoy_xy):
-    c = centres(state)
-    return int((np.linalg.norm(c - decoy_xy, axis=1) < 3.0).sum())
+def test_the_decoy_rule_keeps_the_path_off_the_cone():
+    """A spot that stands still for longer than decoy_min_span (60 s) is left out of the path."""
+    detections, _, cone = cone_and_ball_clip()
+    assert frames_on(track(detections), cone) == 0
 
 
-def test_decoy_spot_is_left_out_of_the_path():
-    dets, ball, decoy = decoy_clip()
-    off = BallTracker({"decoy_tracklets": False}).process({"detections": dets})
-    assert on_decoy(off, decoy) > len(dets) // 2            # without the rule the path sits on the decoy
-    on = BallTracker({}).process({"detections": dets})
-    assert on_decoy(on, decoy) == 0
-    seen = np.array([s["ball_status"] == "detected" for s in on])
-    assert np.abs(centres(on)[seen] - ball[seen]).max() < 1.0
+def test_the_decoy_rule_keeps_the_real_ball():
+    """Leaving the cone out must not cost the ball: wherever the ball was detected, the path is on it."""
+    detections, ball, _ = cone_and_ball_clip()
+    states = track(detections)
+    detected = np.array([s["ball_status"] == "detected" for s in states])
+    assert np.abs(track_centres(states)[detected] - ball[detected]).max() < 1.0
 
 
-def test_decoy_spot_is_found_with_a_moving_camera():
-    pan = 0.2                                               # the decoy drifts 480 px across the clip
-    dets, ball, decoy = decoy_clip(pan=pan)
-    rel = np.tile(np.eye(3), (len(dets), 1, 1))
-    rel[1:, 0, 2] = pan
-    state = BallTracker({}).process({"detections": dets, "camera_motion": CameraMotion(rel)})
-    assert on_decoy(state, decoy) == 0
+def test_with_a_panning_camera_the_drifting_cone_needs_the_camera_motion():
+    """While the camera pans, the cone drifts across the image (480 px over the clip): without the camera's motion
+    it does not look still and the path sits on it again."""
+    detections, _, cone = cone_and_ball_clip(px_per_frame=0.2)
+    assert frames_on(track(detections), cone) > len(detections) // 2
 
 
-def test_short_clips_have_no_decoys():
-    dets, _, decoy = decoy_clip(n=DEFAULTS["decoy_min_span"] - 1)
+def test_with_a_panning_camera_the_cone_is_still_found():
+    """Given the camera's motion, the decoy rule compares positions in frame 0's plane, where the cone is still."""
+    detections, _, cone = cone_and_ball_clip(px_per_frame=0.2)
+    camera = camera_motion(pan_steps(len(detections), 0.2))
+    assert frames_on(track(detections, camera), cone) == 0
+
+
+def test_clips_shorter_than_decoy_min_span_are_never_filtered():
+    """In a short clip a still spot may be the ball at rest (a set piece), so no decoy is looked for. Checked on
+    the tracklets themselves: the decoy step must hand them on unchanged."""
+    detections, _, _ = cone_and_ball_clip(n=DEFAULTS["decoy_min_span"] - 1)
     tracker = BallTracker({})
-    tracklets = tracker._build_tracklets([np.asarray(c) for c in tracker.preprocess({"detections": dets})], None)
+    candidates = [np.asarray(c) for c in tracker.preprocess({"detections": detections})]
+    tracklets = tracker._build_tracklets(candidates, None)
     assert tracker._drop_decoys(tracklets) == (tracklets, "")
-    assert BallTracker({}, fps=15).decoy_min_span == DEFAULTS["decoy_min_span"] // 2     # a duration: scaled
 
 
-def test_min_fps_gate():
-    assert BallTracker({}, fps=10).usable
-    assert not BallTracker({}, fps=5).usable
-    assert BallTracker({"min_fps": 5}, fps=5).usable
+def test_decoy_min_span_is_a_duration_and_scales_with_the_frame_rate():
+    """decoy_min_span is given in frames at 30 fps; at 15 fps the same 60 s are half as many frames."""
+    assert BallTracker({}, fps=15).decoy_min_span == DEFAULTS["decoy_min_span"] // 2
 
 
-def test_backend_defaults_match_the_plugin():
-    # the backend lists only the overridable parameters, with the plugin's defaults
-    assert default_kalman_ball_params == {k: DEFAULTS[k] for k in default_kalman_ball_params}
+# -- frame-rate gate ---------------------------------------------------------------------------------------------
 
-
-def test_backend_takes_only_the_overridable_parameters():
-    ok = ObjectTrackerSerializer(data={"detector": "rfdetr", "ball_tracker_params": {
-        "min_conf": 0.05, "init_conf": 0.5, "gate_px": 80, "max_gap": 15, "player_hint": True,
-        "decoy_tracklets": False, "min_fps": 12}})
-    assert ok.is_valid(), ok.errors
-    assert ok.validated_data["ball_tracker_params"] == {
-        "min_conf": 0.05, "init_conf": 0.5, "gate_px": 80.0, "max_gap": 15, "player_hint": True,
-        "decoy_tracklets": False, "min_fps": 12.0}
-    for bad in ({"linking": "online"}, {"static_filter": True}, {"accel_px": 3.0}, {"max_gap": 0}, {"gate_px": -1}):
-        s = ObjectTrackerSerializer(data={"detector": "rfdetr", "ball_tracker_params": bad})
-        assert not s.is_valid() and "ball_tracker_params" in s.errors
-
-
-# -- camera motion estimate --------------------------------------------------------------------------------------
-cv2 = pytest.importorskip("cv2")
-W, H = 640, 360
-
-
-def scene(seed=0, h=H + 200, w=W + 400):
-    """A textured background (RGB uint8)."""
-    rng = np.random.default_rng(seed)
-    grey = cv2.GaussianBlur(rng.uniform(0, 255, (h, w)).astype(np.float32), (0, 0), 2.0)
-    grey = cv2.normalize(grey, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
-    return np.repeat(grey[:, :, None], 3, axis=2)
-
-
-def panning_view(n, pan_x, pan_y=0.0, seed=0):
-    """Frames of a view panning over the scene by (pan_x, pan_y) px / frame; a frame-t pixel lies
-    (pan_x, pan_y) further right / down in frame t-1, so the true step is a translation by +pan."""
-    bg = scene(seed, H + 100 + int(abs(pan_y) * n), W + 100 + int(abs(pan_x) * n))   # the view never leaves it
-    frames = []
-    for t in range(n):
-        M = np.float32([[1, 0, -(50 + pan_x * t)], [0, 1, -(50 + pan_y * t)]])
-        frames.append(cv2.warpAffine(bg, M, (W, H), flags=cv2.INTER_LINEAR))
-    return frames
-
-
-@pytest.mark.parametrize("features", ["klt", "orb"])
-def test_estimate_recovers_a_pan(features):
-    est = CameraMotionEstimator({"features": features}, fps=30)
-    for f in panning_view(12, 3.0, 1.5):
-        est.add(f)
-    cm = est.finalize()
-    assert cm is not None and est.moving and cm.ok.all()
-    corners = np.array([[0, 0], [W, 0], [W, H], [0, H]], dtype=np.float64)
-    for t in range(1, len(cm)):
-        assert np.abs(apply_h(cm.rel[t], corners) - (corners + [3.0, 1.5])).max() < 0.5
-
-
-def test_fixed_camera_passes_no_motion_unless_mode_on():
-    frames = panning_view(10, 0.0)
-    auto = CameraMotionEstimator({}, fps=10)
-    on = CameraMotionEstimator({"mode": "on"}, fps=10)
-    for f in frames:
-        auto.add(f), on.add(f)
-    assert auto.finalize() is None and auto.moving is False
-    assert on.finalize() is not None
-    off = CameraMotionEstimator({"mode": "off"}, fps=10)
-    off.add(frames[0])
-    assert off.finalize() is None
-
-
-def test_masked_boxes_are_ignored():
-    """A patch moving against the pan inside a masked box does not bias the estimate."""
-    frames = panning_view(8, 4.0)
-    boxes = []
-    for t, f in enumerate(frames):
-        x = 100 + 12 * t
-        f[100:220, x:x + 120] = np.roll(scene(1)[:120, :120], 5 * t, axis=1)
-        boxes.append(np.array([[x, 100, x + 120, 220]], dtype=np.float64))
-    est = CameraMotionEstimator({"mode": "on"}, fps=30)
-    for f, b in zip(frames, boxes):
-        est.add(f, b)
-    cm = est.finalize()
-    assert np.abs(cm.rel[1:, 0, 2] - 4.0).max() < 0.3
-
-
-def test_estimated_motion_feeds_the_ball_tracker():
-    pan = 6.0
-    frames = panning_view(len(straight_clip()[0]), pan)
-    est = CameraMotionEstimator({}, fps=30)
-    for f in frames:
-        est.add(f)
-    cm = est.finalize()
-    exact = np.tile(np.eye(3), (len(frames), 1, 1))
-    exact[1:, 0, 2] = pan
-    dets, truth = straight_clip(pan=pan)
-    state = BallTracker({}).process({"detections": dets, "camera_motion": cm})
-    ref = BallTracker({}).process({"detections": dets, "camera_motion": CameraMotion(exact)})
-    assert cm is not None and np.abs(cm.rel - exact).max() < 0.05
-    assert [s["ball_status"] for s in state] == [s["ball_status"] for s in ref]
-    assert np.abs(centres(state) - centres(ref)).max() < 0.5
-    assert np.abs(centres(state) - truth).max() < 1.0
-
-
-def test_camera_motion_backend_defaults_match_the_plugin():
-    assert default_camera_motion_params == CameraMotionEstimator.DEFAULTS
+@pytest.mark.parametrize("params, fps, usable", [
+    pytest.param({}, 10, True, id="default_min_fps_reached"),
+    pytest.param({}, 5, False, id="below_default_min_fps"),
+    pytest.param({"min_fps": 5}, 5, True, id="min_fps_lowered_by_request"),
+])
+def test_the_tracker_is_usable_only_from_min_fps(params, fps, usable):
+    """Below min_fps (10) the ball moves too far between frames to link it; object_tracker then writes the
+    candidates untracked instead."""
+    assert BallTracker(params, fps=fps).usable is usable

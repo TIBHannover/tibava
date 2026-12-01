@@ -20,6 +20,7 @@ def test_researcher_does_not_see_other_users_segments_and_annotations(as_user, w
 
 
 def test_researcher_still_reads_other_users_timelines(as_user, world):
+    """The restriction is narrow: timelines stay readable."""
     response = as_user("rita").get("/timeline/list", {"video_id": world.video.id.hex})
     assert world.timeline.id.hex in response.content.decode()
 
@@ -33,11 +34,13 @@ def test_researcher_sees_own_annotations(as_user, world):
 
 
 def test_admin_sees_other_users_segment_annotations(as_user, world):
+    """Admins are not restricted like researchers."""
     response = as_user("adam").get("/timeline/segment/annotation/list", {"video_id": world.video.id.hex})
     assert world.segment_annotation.id.hex in response.content.decode()
 
 
 def test_readable_scopes_segments_for_researchers_only(world):
+    """permissions.readable() is where the rule lives: no foreign segments for researchers, all for admins."""
     from backend.permissions import readable
 
     assert set(readable(TimelineSegment, world.rita)) == set()

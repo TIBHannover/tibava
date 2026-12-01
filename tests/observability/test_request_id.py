@@ -11,23 +11,27 @@ from tests.factories import make_user, make_video
 
 
 def test_a_request_gets_an_id(client):
+    """Each request gets its own id, returned in X-Request-ID."""
     r = client.get("/healthy/")
     assert re.fullmatch(r"[0-9a-f]{32}", r["X-Request-ID"])
     assert client.get("/healthy/")["X-Request-ID"] != r["X-Request-ID"]
 
 
 def test_the_proxys_id_is_kept(client):
+    """The proxy's id is reused, so its access log and the backend's lines match."""
     r = client.get("/healthy/", HTTP_X_REQUEST_ID="0f3c9e2a7b1d4e5f8a9b0c1d2e3f4a5b")
     assert r["X-Request-ID"] == "0f3c9e2a7b1d4e5f8a9b0c1d2e3f4a5b"
 
 
 @pytest.mark.parametrize("incoming", ['id" injected=1', "x" * 65, "id\n"], ids=["characters", "length", "trailing_newline"])
 def test_ids_that_could_garble_the_log_are_replaced(client, incoming):
+    """An incoming id with quotes, spaces, newlines or over 64 characters could forge log fields; it is replaced."""
     r = client.get("/healthy/", HTTP_X_REQUEST_ID=incoming)
     assert re.fullmatch(r"[0-9a-f]{32}", r["X-Request-ID"])
 
 
 def test_the_requests_log_lines_carry_it(client, db, log_lines, cancel_messages):
+    """The request's log lines carry request_id, and nothing stays bound after the request."""
     user = make_user("alice")
     client.force_login(user)
     video = make_video(user)
@@ -61,12 +65,14 @@ def worker():
 
 
 def test_a_task_enqueued_by_a_request_logs_its_id(worker):
+    """A Celery task enqueued during a request logs with the same request_id."""
     with log_context(request_id="req-1"):
         result = worker.delay()
     assert result.get(timeout=10, interval=0.01) == "req-1"
 
 
 def test_the_worker_thread_forgets_it_after_the_task(worker):
+    """Worker threads are reused; the next task must not log the previous task's request_id."""
     with log_context(request_id="req-1"):
         worker.delay().get(timeout=10, interval=0.01)
     # same worker thread (concurrency=1), task enqueued outside any request
