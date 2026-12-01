@@ -1,5 +1,5 @@
 import logging
-from typing import Dict, List
+from typing import Any, Dict, List, Optional, Tuple
 
 from backend.log_context import log_event
 from backend.models import PluginRun, PluginRunResult, Video, Timeline, TrackingData
@@ -74,7 +74,13 @@ class Task:
         downloads: List = None,
         plugin_run: PluginRun = None,
         progress_range: tuple = None,
-    ) -> str:
+    ) -> Optional[Tuple[Dict[str, str], Dict[str, Any]]]:
+        """Run `analyser` and wait for it: ({output: data id} for `outputs`, {output: data} for `downloads`).
+
+        Returns None only when the run was deleted meanwhile (cancelled). A failed job raises
+        TaskFailure: the reason analyser_client recorded on the run, or analyser_missing_output
+        when the job ended without an output asked for.
+        """
         if parameters is None: parameters = {}
         if inputs is None: inputs = {}
         if outputs is None: outputs = []
@@ -86,7 +92,8 @@ class Task:
             [{"name": k, "value": v} for k, v in parameters.items() if v is not None],
         )
         if job_id is None:
-            return None
+            # the gRPC call failed; TaskAnalyserClient logged it and marked the run ERROR
+            return self._no_result(client, plugin_run, analyser, job_id)
         log_event(logger, "analyser.job.start", job_id=job_id, analyser=analyser)
 
         result = client.get_plugin_results(
@@ -95,12 +102,14 @@ class Task:
             progress_range=progress_range,
         )
         if result is None:
-            run = plugin_run or getattr(client, "plugin_run_db", None)
-            # no result after a cancel is expected; analyser_client logged why
-            deleted = run is not None and not PluginRun.objects.filter(id=run.id).exists()
-            log_event(logger, "analyser.job.no_result", level=logging.INFO if deleted else logging.ERROR,
-                      job_id=job_id, analyser=analyser, run_deleted=deleted)
-            return None
+            return self._no_result(client, plugin_run, analyser, job_id)
+
+        missing = sorted({*outputs, *downloads} - {output.name for output in result.outputs})
+        if missing:
+            log_event(logger, "analyser.job.missing_output", level=logging.ERROR,
+                      job_id=job_id, analyser=analyser, outputs=missing)
+            raise TaskFailure("analyser_missing_output", "The analysis finished without all of its results",
+                              outputs=", ".join(missing))
 
         self._record_provenance(plugin_run or getattr(client, "plugin_run_db", None), analyser)
 
@@ -115,3 +124,18 @@ class Task:
                 data = client.download_data(output.id)
                 download_data[output.name] = data
         return result_ids, download_data
+
+    @staticmethod
+    def _no_result(client, plugin_run, analyser, job_id):
+        """None if the run was deleted meanwhile; else raises the failure recorded on the run."""
+        run = plugin_run or getattr(client, "plugin_run_db", None)
+        # no result after a cancel is expected; analyser_client logged why
+        deleted = run is not None and not PluginRun.objects.filter(id=run.id).exists()
+        log_event(logger, "analyser.job.no_result", level=logging.INFO if deleted else logging.ERROR,
+                  job_id=job_id, analyser=analyser, run_deleted=deleted)
+        if deleted:
+            return None
+        reason = (run.failure_reason if run is not None else None) or {}
+        failure = TaskFailure(reason.get("type") or "analyser_error", reason.get("message") or "The analysis failed")
+        failure.details = dict(reason.get("details") or {})
+        raise failure

@@ -170,7 +170,7 @@ class FakePlugins:
         self.manager, self.calls = manager, 0
 
     def plugin_status(self):
-        return [{"plugin": "p", "provides": ["text"], "requires": [], "version": "1"}]
+        return [{"plugin": "p", "is_running": True, "provides": ["text"], "requires": [], "version": "1"}]
 
     def __call__(self, inputs, data_manager, **kwargs):
         self.calls += 1

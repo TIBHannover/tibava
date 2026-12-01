@@ -40,6 +40,36 @@ def analyser_status_to_task_status(analyser_status):
     return None
 
 
+# Why an analyser job failed (GetPluginStatusResponse.error_type, set by analyser/server.py),
+# as the English text of the run's failure_reason "analyser_<cause>".
+ANALYSER_FAILURES = {
+    "plugin_failed": "The analysis failed on the inference server",
+    "input_not_found": "An input of the analysis was missing on the inference server",
+    "plugin_not_deployed": "The analysis is not running on the inference server",
+    "inference_unreachable": "The inference server could not be reached",
+    "inference_timeout": "The inference server did not answer in time",
+    "invalid_response": "The inference server sent an invalid answer",
+    "cancelled": "The analysis was cancelled",
+    "job_lost": "The analyser lost the job, most likely because it was restarted",
+    "internal_error": "The analyser failed",
+}
+
+
+def analyser_failure_reason(cause):
+    """The failure_reason of a run whose analyser job failed with `cause`. The analyser's own
+    error text stays in the logs: it may hold paths and internals."""
+    if cause not in ANALYSER_FAILURES:
+        return {"type": "analyser_error", "message": "The analysis failed", "details": {"cause": cause or ""}}
+    return {"type": f"analyser_{cause}", "message": ANALYSER_FAILURES[cause], "details": {}}
+
+
+def _analyser_job_failed(plugin_run, job_id, cause, error_message):
+    """Log why the analyser job failed and record it on the run."""
+    log_event(logger, "analyser.job.failed", level=logging.INFO if cause == "cancelled" else logging.ERROR,
+              job_id=job_id, cause=cause, error=error_message)
+    _fail_run(plugin_run, failure_reason=analyser_failure_reason(cause))
+
+
 def _fail_run(plugin_run, **fields):
     """Mark the run ERROR, unless it was deleted meanwhile: save() would insert it again.
 
@@ -242,14 +272,15 @@ class TaskAnalyserClient(AnalyserClient):
                             )
 
                 if result.status == analyser_pb2.GetPluginStatusResponse.UNKNOWN:
-                    logger.error("Job is unknown for the analyser")
+                    # the analyser keeps its jobs in memory: it was restarted since
+                    _analyser_job_failed(plugin_run_db, job_id, "job_lost", "unknown job")
                     return
                 elif result.status == analyser_pb2.GetPluginStatusResponse.WAITING:
                     pass
                 elif result.status == analyser_pb2.GetPluginStatusResponse.RUNNING:
                     pass
                 elif result.status == analyser_pb2.GetPluginStatusResponse.ERROR:
-                    logger.error("Job is crashing")
+                    _analyser_job_failed(plugin_run_db, job_id, result.error_type, result.error_message)
                     return
                 elif result.status == analyser_pb2.GetPluginStatusResponse.DONE:
                     break

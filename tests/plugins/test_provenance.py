@@ -49,9 +49,10 @@ def test_each_analyser_job_appends_the_ray_plugin_version(video, deployed_ray_pl
 
 def test_failed_analyser_job_records_nothing(video):
     """Only jobs that delivered results produced something to trace."""
-    from backend.utils.task import Task
+    from backend.utils.task import Task, TaskFailure
 
     run = make_run(video, type="calibration_static_dlt", status=PluginRun.STATUS_RUNNING)
-    assert Task().run_analyser(analyser_client(run, None), "calibration_static_dlt") is None
+    with pytest.raises(TaskFailure):
+        Task().run_analyser(analyser_client(run, None), "calibration_static_dlt")
     run.refresh_from_db()
     assert run.provenance is None

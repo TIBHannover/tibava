@@ -226,6 +226,10 @@ message GetPluginStatusResponse {
   Status status = 1;
   repeated RunPluginData outputs = 2;
   float progress = 3;
+  // Set with ERROR: a snake_case cause (e.g. "plugin_failed", "input_not_found", "cancelled")
+  // and a text for the logs. The text may hold internals; it is not shown to users.
+  string error_type = 4;
+  string error_message = 5;
 }
 
 message AbortPluginRequest { string id = 1; }

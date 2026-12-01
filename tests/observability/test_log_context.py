@@ -133,8 +133,9 @@ def test_the_cancel_log_says_when_valkey_did_not_take_it(db, client, caplog, mon
 
 @pytest.mark.parametrize("deleted, level", [(True, logging.INFO), (False, logging.ERROR)], ids=["cancelled", "failed"])
 def test_no_analyser_result_is_an_error_only_if_the_run_still_exists(db, caplog, deleted, level):
-    """No result for a run the user deleted is expected (INFO); for a run that still exists it is an ERROR."""
-    from backend.utils.task import Task
+    """No result for a run the user deleted is expected (INFO); for a run that still exists it is an ERROR
+    (and the task fails)."""
+    from backend.utils.task import Task, TaskFailure
 
     run = make_run(make_video(make_user()), status=PluginRun.STATUS_RUNNING)
     client = types.SimpleNamespace(run_plugin=lambda *a: "job-1", get_plugin_results=lambda **kw: None)
@@ -142,7 +143,11 @@ def test_no_analyser_result_is_an_error_only_if_the_run_still_exists(db, caplog,
         PluginRun.objects.filter(id=run.id).delete()
 
     with caplog.at_level(logging.INFO, logger="backend"):
-        assert Task().run_analyser(client, "thumbnail_generator", plugin_run=run) is None
+        if deleted:
+            assert Task().run_analyser(client, "thumbnail_generator", plugin_run=run) is None
+        else:
+            with pytest.raises(TaskFailure):
+                Task().run_analyser(client, "thumbnail_generator", plugin_run=run)
 
     [event] = [r for r in caplog.records if r.msg == "analyser.job.no_result"]
     assert event.levelno == level
