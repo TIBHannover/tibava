@@ -230,6 +230,9 @@ message GetPluginStatusResponse {
   // and a text for the logs. The text may hold internals; it is not shown to users.
   string error_type = 4;
   string error_message = 5;
+  // Set with DONE: the SHA-256 of every model file (path under /models) the job's parameters
+  // name, "" for one the analyser could not read. Recorded in PluginRun.provenance.
+  map<string, string> model_sha256 = 6;
 }
 
 message AbortPluginRequest { string id = 1; }

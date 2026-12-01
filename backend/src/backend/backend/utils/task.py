@@ -49,14 +49,17 @@ class Task:
         return client.upload_file(td_file)
 
     @staticmethod
-    def _record_provenance(plugin_run, ray_plugin):
-        """Append the Ray plugin and its deployed version to plugin_run.provenance."""
+    def _record_provenance(plugin_run, ray_plugin, models=None):
+        """Append the Ray plugin, its deployed version and the SHA-256 of the model files it was
+        given ({path: sha256}, None for a file the analyser could not read) to plugin_run.provenance."""
         if plugin_run is None:
             return
         from backend.plugin_catalogue import deployed_ray_plugins
 
         deployed = deployed_ray_plugins() or {}
         entry = {"ray_plugin": ray_plugin, "version": deployed.get(ray_plugin)}
+        if models:
+            entry["models"] = {path: digest or None for path, digest in sorted(models.items())}
         try:
             current = PluginRun.objects.filter(id=plugin_run.id).values_list("provenance", flat=True).first() or []
             PluginRun.objects.filter(id=plugin_run.id).update(provenance=[*current, entry])
@@ -111,7 +114,8 @@ class Task:
             raise TaskFailure("analyser_missing_output", "The analysis finished without all of its results",
                               outputs=", ".join(missing))
 
-        self._record_provenance(plugin_run or getattr(client, "plugin_run_db", None), analyser)
+        self._record_provenance(plugin_run or getattr(client, "plugin_run_db", None), analyser,
+                                dict(getattr(result, "model_sha256", None) or {}))
 
         result_ids = {}
         for output in result.outputs:

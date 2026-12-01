@@ -88,6 +88,7 @@ services:
       - ${DATA_PATH}/analyser:/data/
       - ${DATA_PATH}/media/:/media/
       - ${DATA_PATH}/cache/:/cache/
+      - ${DATA_PATH}/models/:/models/:ro  # model checksums for the result cache and provenance
       - ./inference_ray:/app/inference_ray
       - ./analyser:/app/analyser
       - ./packages:/app/packages

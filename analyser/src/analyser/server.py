@@ -27,6 +27,7 @@ from inference_ray.plugin import AnalyserPluginManager, PluginJobError
 from data import DataManager, Data
 from utils.cache import get_hash_for_plugin
 from utils.cache import CacheManager
+from utils.model_paths import model_fingerprints
 from utils.progress_channel import read_progress, clear_progress
 
 
@@ -41,13 +42,19 @@ class AnalyserCacheWrapper:
     def plugins(self):
         return self.plugin._plugins
 
-    def __call__(self, plugin, inputs, parameters, data_manager, callbacks, cancel_event=None, session=None, job_id=None):
+    def __call__(self, plugin, inputs, parameters, data_manager, callbacks, cancel_event=None, session=None, job_id=None,
+                 models=None):
         """The plugin's outputs {name: data id}, from the result cache if every output is cached.
+
+        `models` ({path: sha256} of the model files the parameters name) is part of the cache
+        key, so a checkpoint replaced under the same name is computed again. A run whose model
+        files could not be read ("" as sha256) neither reads nor writes the cache.
 
         Raises PluginJobError (inference_ray.plugin) when the plugin cannot run or fails.
         """
         input_ids = [x.id for x in inputs.values()]
         log_prefix = f"[Analyser] job {job_id} {plugin}:"
+        models = models or {}
 
         plugin_info = None
         if self.cache:
@@ -55,10 +62,14 @@ class AnalyserCacheWrapper:
             plugin_info = plugins.get(plugin)
             if plugin_info is None or not plugin_info.get("is_running"):
                 raise PluginJobError("plugin_not_deployed", f"no running Ray application for '{plugin}'")
-            if not plugin_info.get("provides") or "version" not in plugin_info:
+            unreadable = sorted(path for path, digest in models.items() if not digest)
+            if unreadable:
+                logging.warning("%s model files not readable here, result cache not used: %s", log_prefix, unreadable)
+                plugin_info = None
+            elif not plugin_info.get("provides") or "version" not in plugin_info:
                 plugin_info = None  # a Ray application the analyser has no plugin class for: not cached
             else:
-                cached = self._cached_results(plugin, plugin_info, input_ids, parameters, data_manager)
+                cached = self._cached_results(plugin, plugin_info, input_ids, parameters, data_manager, models)
                 if cached is not None:
                     logging.info("%s all outputs from the result cache: %s", log_prefix, cached)
                     return cached
@@ -80,13 +91,13 @@ class AnalyserCacheWrapper:
         if plugin_info is not None:
             for output, data_id in results.items():
                 self.cache.set(
-                    self._cache_key(plugin, plugin_info, output, input_ids, parameters),
+                    self._cache_key(plugin, plugin_info, output, input_ids, parameters, models),
                     {"data_id": data_id, "time": time.time(), "type": "plugin_result"},
                 )
         return results
 
     @staticmethod
-    def _cache_key(plugin, plugin_info, output, input_ids, parameters):
+    def _cache_key(plugin, plugin_info, output, input_ids, parameters, models):
         return get_hash_for_plugin(
             plugin=plugin,
             output=output,
@@ -94,13 +105,14 @@ class AnalyserCacheWrapper:
             parameters=parameters,
             version=plugin_info["version"],
             config={},
+            models=models,
         )
 
-    def _cached_results(self, plugin, plugin_info, input_ids, parameters, data_manager):
+    def _cached_results(self, plugin, plugin_info, input_ids, parameters, data_manager, models):
         """Every output from the cache, or None if one was never cached or its data was removed since."""
         results = {}
         for output in plugin_info["provides"]:
-            cached = self.cache.get(self._cache_key(plugin, plugin_info, output, input_ids, parameters))
+            cached = self.cache.get(self._cache_key(plugin, plugin_info, output, input_ids, parameters, models))
             if cached is None or not data_manager.exists(cached.get("data_id")):
                 return None
             results[output] = cached["data_id"]
@@ -111,7 +123,7 @@ class AnalyserCacheWrapper:
 # TODO: Implement periodic cleanup of cancel_events and sessions dicts to
 # prevent unbounded growth in long-running analyser processes.
 def run_plugin(args):
-    """Run one analyser job in a worker thread; returns its outputs as [{"name", "id"}].
+    """Run one analyser job in a worker thread; returns {"outputs": [{"name", "id"}], "models": {path: sha256}}.
 
     A failed job raises PluginJobError (or another exception); get_plugin_status() reports it
     to the backend as ERROR with error_type and error_message.
@@ -175,6 +187,7 @@ def run_plugin(args):
         if session_holder is not None:
             session_holder["session"] = session
 
+        models = model_fingerprints(plugin_parameters)
         results = plugin_manager(
             plugin=params.get("plugin"),
             inputs=plugin_inputs,
@@ -184,13 +197,14 @@ def run_plugin(args):
             cancel_event=cancel_event,
             session=session,
             job_id=args.get("id"),
+            models=models,
         )
         result_map = []
         for key, id in results.items():
             # data_manager.save(data)
             result_map.append({"name": key, "id": id})
 
-        return result_map
+        return {"outputs": result_map, "models": models}
     except PluginJobError as e:
         level = logging.INFO if e.type == "cancelled" else logging.ERROR
         logging.log(level, "[Analyser] job %s %s failed: %s", job_id, plugin, e)
@@ -423,10 +437,11 @@ class Commune(analyser_pb2_grpc.AnalyserServicer):
             except Exception as e:
                 return _failed(response, "internal_error", f"{type(e).__name__}: {e}")
 
-            for k in results:
+            for k in results["outputs"]:
                 output = response.outputs.add()
                 output.name = k["name"]
                 output.id = k["id"]
+            response.model_sha256.update(results["models"])
 
             response.status = analyser_pb2.GetPluginStatusResponse.DONE
             return response
