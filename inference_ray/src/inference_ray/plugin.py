@@ -8,12 +8,11 @@ import json
 import requests
 import uuid
 
-from utils import convert_name
 from utils.plugin import Plugin, Manager
 from data import Data, DataManager
 
 from packaging import version
-from typing import Union, Dict, Any
+from typing import Union
 
 # from inference_ray.callback import AnalyserPluginCallback
 

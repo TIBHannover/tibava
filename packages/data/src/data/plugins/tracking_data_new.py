@@ -98,7 +98,7 @@ class TrackingData(Data):
     def get_content_as_string(self, encoding: str = 'utf-8') -> str:
         """Get content as string.
         """
-        if self.content is b'': return None
+        if self.content == b'': return None
         return self.content.decode(encoding)
 
     def set_content_from_string(self, content: str, encoding: str = 'utf-8') -> None:
