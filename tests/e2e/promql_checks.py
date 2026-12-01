@@ -104,20 +104,7 @@ CONTAINERS = f'name=~"{cfg.DEV_CONTAINER_REGEX}"'
 
 
 def window_increase(selector: str) -> str:
-    """Anstieg eines Counters im Fenster, inkl. Serien, die erst im Fenster entstehen.
-
-    increase() allein uebersieht eine Serie, die waehrend des Laufs zum ersten Mal
-    auftaucht: Prometheus hat keinen Vorwert, der Sprung von "nicht vorhanden" auf 1
-    zaehlt nicht. Das passiert nach jedem Neustart (Ray, Backend, Exporter), weil die
-    Labelkombination erst beim ersten Ereignis entsteht. Am 2026-11-19 lieferte so
-    "Ray Serve Requests object_tracker" 0, obwohl der Tracker lief (erster Aufruf seit
-    dem Ray-Neustart am 16.11.). Fuer Fehler-Counter waere es schlimmer: Der erste
-    Fehler nach einem Neustart bliebe unsichtbar, und der Check meldete PASS.
-
-    Deshalb zusaetzlich: der volle Wert aller Serien, die zu Beginn des Fensters
-    (offset = Fensterlaenge) noch nicht existierten. Ihr gesamter Stand ist im
-    Fenster entstanden. Beide Summanden sind per `or vector(0)` nie leer.
-    """
+    """Anstieg eines Counters im Fenster, inkl. Serien, die erst im Fenster entstehen (tests/e2e/README.md, Ergebnis)."""
     return (
         f"(sum(increase({selector}[{{w}}s])) or vector(0))"
         f" + (sum({selector} unless {selector} offset {{w}}s) or vector(0))"
@@ -130,12 +117,7 @@ def precheck_query(selector: str) -> str:
 
 
 def ray_app_checks(ray_apps: Iterable[str]) -> List[Check]:
-    """Je Ray-Serve-Application ein harter Nachweis, dass sie im Fenster Requests bekam.
-
-    Der allgemeine Request-Zaehler reicht dafuer nicht: Am 2026-11-12 war er > 0, obwohl
-    kein Plugin lief, weil schon Upload/HLS den thumbnail_generator aufruft. Das Label
-    `application` ist dasselbe, nach dem das Ray-Serve-Dashboard filtert.
-    """
+    """Je Ray-Serve-Application ein harter Nachweis, dass sie im Fenster Requests bekam (tests/e2e/README.md, Ergebnis)."""
     return [
         Check(
             name=f"Ray Serve Requests {app}",
