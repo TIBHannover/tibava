@@ -1,55 +1,45 @@
-"""A plugin run records the parameters it was started with and the Ray plugin versions."""
+"""Provenance (T15): a plugin run records the parameters it ran with and the version of every Ray plugin it called,
+so a result can be traced to the exact settings and model code that produced it."""
 import json
 import types
 
 import pytest
-from django.core.files.uploadedfile import SimpleUploadedFile
-from django.core.management import call_command
 
-from backend.models import PluginRun, SportVidUser, Video
+from backend.models import PluginRun
 from backend.serializers.object_tracker import DETECTOR_DEFAULTS
-
-
-@pytest.fixture
-def alice(db, client):
-    user = SportVidUser.objects.create_user("alice", "a@example.org", "Correct-Horse-Battery-42")
-    client.force_login(user)
-    return user
+from tests.factories import make_run, make_video
 
 
 @pytest.fixture
 def video(alice):
-    return Video.objects.create(owner=alice, name="v", ext=".mp4")
+    return make_video(alice)
 
 
-def test_run_records_the_validated_parameters(client, video, enqueued_tasks):
+def test_run_records_the_parameters_the_server_filled_in(client, video, enqueued_tasks):
+    """Not only what was requested: the preset's checkpoint chosen by the server is on the run, and the API shows
+    the same parameters."""
     r = client.post("/plugin/run/new", json.dumps({"plugin": "object_tracker", "video_id": video.id.hex,
-                                                   "parameters": {"detector": "yolo11"}}), content_type="application/json")
+                                                   "parameters": {"detector": "yolo11"}}),
+                    content_type="application/json")
     run = PluginRun.objects.get(id=r.json()["plugin_run_id"])
     assert run.parameters["detector"] == "yolo11"
     assert run.parameters["detector_params"]["checkpoint"] == DETECTOR_DEFAULTS["yolo11"]["checkpoint"]
-    assert r.json()["entry"]["parameters"] == run.parameters  # exposed in the API
+    assert r.json()["entry"]["parameters"] == run.parameters
 
 
-def test_uploaded_files_are_recorded_by_name_only(client, video, enqueued_tasks, register_plugin):
-    # a plugin without a parameter serializer, so _files reaches the task (serializers drop it)
-    register_plugin("upload_probe", lambda self, **kwargs: {})
-    r = client.post("/plugin/run/new", {"plugin": "upload_probe", "video_id": video.id.hex, "parameters": "{}",
-                                        "file_extra": SimpleUploadedFile("calib.json", b"{}")})
-    run = PluginRun.objects.get(id=r.json()["plugin_run_id"])
-    assert run.parameters["_files"] == {"extra": "calib.json"}
+def analyser_client(run, results):
+    """A stand-in for TaskAnalyserClient: every job id is "job", its results ``results``."""
+    return types.SimpleNamespace(plugin_run_db=run, run_plugin=lambda *a, **k: "job",
+                                 get_plugin_results=lambda **k: results)
 
 
 def test_each_analyser_job_appends_the_ray_plugin_version(video, deployed_ray_plugins):
+    """A task calling two Ray plugins records both, in call order, with the versions deployed at the time."""
     from backend.utils.task import Task
 
-    run = PluginRun.objects.create(video=video, type="calibration_lens_solve", status=PluginRun.STATUS_RUNNING)
+    run = make_run(video, type="calibration_lens_solve", status=PluginRun.STATUS_RUNNING)
     deployed_ray_plugins.update({"calibration_static_dlt": "0.1", "calibration_lens_solve": "0.3"})
-    client = types.SimpleNamespace(
-        plugin_run_db=run,
-        run_plugin=lambda *a, **k: "job",
-        get_plugin_results=lambda **k: types.SimpleNamespace(outputs=[]),
-    )
+    client = analyser_client(run, types.SimpleNamespace(outputs=[]))
     Task().run_analyser(client, "calibration_static_dlt")
     Task().run_analyser(client, "calibration_lens_solve")
     run.refresh_from_db()
@@ -58,16 +48,10 @@ def test_each_analyser_job_appends_the_ray_plugin_version(video, deployed_ray_pl
 
 
 def test_failed_analyser_job_records_nothing(video):
+    """Only jobs that delivered results produced something to trace."""
     from backend.utils.task import Task
 
-    run = PluginRun.objects.create(video=video, type="calibration_static_dlt", status=PluginRun.STATUS_RUNNING)
-    client = types.SimpleNamespace(plugin_run_db=run, run_plugin=lambda *a, **k: "job",
-                                   get_plugin_results=lambda **k: None)
-    assert Task().run_analyser(client, "calibration_static_dlt") is None
+    run = make_run(video, type="calibration_static_dlt", status=PluginRun.STATUS_RUNNING)
+    assert Task().run_analyser(analyser_client(run, None), "calibration_static_dlt") is None
     run.refresh_from_db()
     assert run.provenance is None
-
-
-def test_models_and_migrations_are_in_sync(db):
-    """Fails when a model change comes without its migration."""
-    call_command("makemigrations", "backend", "--check", "--dry-run", verbosity=0)

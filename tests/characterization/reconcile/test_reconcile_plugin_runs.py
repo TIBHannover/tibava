@@ -78,6 +78,7 @@ def test_runs_reported_by_a_worker_are_untouched(fake_inspect, runs):
 
 
 def test_running_runs_unknown_to_workers_become_unknown(fake_inspect, runs):
+    """No worker holds their task any more: the run can't finish and is marked UNKNOWN."""
     running, waiting = runs(PluginRun.STATUS_RUNNING), runs(PluginRun.STATUS_WAITING)
     fake_inspect["inspect"] = FakeInspect()
     reconcile()
@@ -92,6 +93,7 @@ def test_finished_runs_are_untouched(fake_inspect, runs):
 
 
 def test_nothing_changes_when_no_worker_answers(fake_inspect, runs):
+    """Silence is no proof: with no worker answering, nothing is marked."""
     running = runs(PluginRun.STATUS_RUNNING)
     fake_inspect["inspect"] = FakeInspect(answer=False)
     reconcile()

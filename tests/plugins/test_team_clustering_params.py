@@ -1,4 +1,8 @@
-"""team_clustering parameters: the API defaults, the UI's parameter set, the fixed ReID model."""
+"""team_clustering parameters (backend/serializers/team_clustering.py): the API defaults, the UI's parameter set,
+and the ReID model, which only the server chooses."""
+import importlib.util
+from pathlib import Path
+
 from backend.serializers.object_tracker import REID_MODEL
 from backend.serializers.team_clustering import TeamClusteringSeriaizer
 
@@ -27,8 +31,9 @@ def errors(params):
 
 
 def test_api_defaults():
+    """K=3 on the OSNet-AIN embeddings alone: the two largest clusters are the teams, the tracks of the third
+    get no team."""
     data = validate({})
-    # K=3 on the OSNet-AIN embeddings alone, the two largest clusters are the teams
     assert data["clustering_algo"] == "KMEANS" and data["K"] == 3 and data["num_teams"] == 2
     assert data["embedding_only"] and not data["use_pca"]
     assert data["use_green_mask"] and data["use_gray_mask"] and data["use_illumination_norm"]
@@ -38,32 +43,9 @@ def test_api_defaults():
     assert data["keep_referees"] and data["skip_bystanders"]
 
 
-def test_ui_parameters_are_kept():
-    data = validate(UI_PARAMS)
-    for key, value in UI_PARAMS.items():
-        assert data[key] == value, key
-    # keys the UI does not send come from the defaults
-    assert data["num_teams"] == 2 and (data["min_box_w"], data["min_box_h"]) == (16, 32)
-    assert data["embedding_only"]
-
-
-def test_reid_model_is_the_fixed_preset():
-    data = validate({"embedding_only": True, "reid_model": {"model_name": "x", "model_path": "/etc/passwd"}})
-    assert data["reid_model"] == REID_MODEL
-
-
-def test_more_teams_than_clusters_rejected():
-    assert "num_teams" in errors({"K": 2, "num_teams": 3})
-    # HDBSCAN has no K
-    validate({"clustering_algo": "HDBSCAN", "K": 2, "num_teams": 3})
-
-
 def test_defaults_match_the_inference_plugin():
-    # TeamClusteringSeriaizer and team.DEFAULTS must stay equal (loaded by path: the plugin
-    # package imports Ray)
-    import importlib.util
-    from pathlib import Path
-
+    """The serializer and team/clustering.py's DEFAULTS must stay equal (the plugin is loaded by path: its
+    package imports Ray)."""
     path = Path(__file__).parents[2] / "inference_ray/src/inference_ray/plugins/team/clustering.py"
     spec = importlib.util.spec_from_file_location("team_clustering_defaults", path)
     module = importlib.util.module_from_spec(spec)
@@ -74,15 +56,51 @@ def test_defaults_match_the_inference_plugin():
         assert data[key] == value, key
 
 
-def test_reid_preset_picks_the_model_and_its_crop_size():
+def test_ui_parameters_are_kept():
+    """Every value the frontend sends reaches the task unchanged."""
+    data = validate(UI_PARAMS)
+    for key, value in UI_PARAMS.items():
+        assert data[key] == value, key
+
+
+def test_keys_the_ui_does_not_send_come_from_the_defaults():
+    data = validate(UI_PARAMS)
+    assert data["num_teams"] == 2 and (data["min_box_w"], data["min_box_h"]) == (16, 32)
+    assert data["embedding_only"]
+
+
+def test_a_requested_reid_model_is_replaced_by_the_preset():
+    """A request can't make the plugin load a file of its choice."""
+    data = validate({"embedding_only": True, "reid_model": {"model_name": "x", "model_path": "/etc/passwd"}})
+    assert data["reid_model"] == REID_MODEL
+
+
+def test_k_means_needs_at_least_as_many_clusters_as_teams():
+    """num_teams of the clusters become teams; with fewer clusters some teams would stay empty."""
+    assert "num_teams" in errors({"K": 2, "num_teams": 3})
+
+
+def test_hdbscan_ignores_k():
+    """HDBSCAN finds its own number of clusters, so K can't contradict num_teams."""
+    validate({"clustering_algo": "HDBSCAN", "K": 2, "num_teams": 3})
+
+
+def test_deit_reid_preset_picks_its_model_and_crop_size():
+    """The DeiT model was trained on 224x224 crops and runs with mixed precision."""
     data = validate({"reid_preset": "deit_l_sportsreid"})
     assert data["reid_model"] == {"model_name": "deit_l_16_ls", "model_path": "/models/reid/model_soup.deit_l.pth"}
     assert data["reid_amp"] and (data["crop_size_x"], data["crop_size_y"]) == (224, 224)
+
+
+def test_osnet_reid_preset_keeps_the_requested_crop_size():
     data = validate({"reid_preset": "osnet_sportsmot", "crop_size_x": 64, "crop_size_y": 128})
     assert data["reid_model"]["model_path"] == "/models/reid/sports_model.pth.tar-60"
     assert not data["reid_amp"] and (data["crop_size_x"], data["crop_size_y"]) == (64, 128)
 
 
-def test_reid_amp_from_the_request_wins():
+def test_reid_amp_from_the_request_wins_over_the_preset():
     assert not validate({"reid_preset": "deit_l_sportsreid", "reid_amp": False})["reid_amp"]
+
+
+def test_unknown_reid_preset_is_rejected():
     assert "reid_preset" in errors({"reid_preset": "unknown"})

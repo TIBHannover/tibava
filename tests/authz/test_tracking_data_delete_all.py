@@ -5,6 +5,7 @@ from backend.models import PluginRun, TrackingData
 
 
 def test_delete_all_keeps_other_users_data_and_their_plugin_runs(as_user, world):
+    """"all" means the caller's tracking data; alice's data and her runs on it survive bob's delete-all."""
     alice_run = PluginRun.objects.create(video=world.video, type="posdata_convert", tracking_data=world.tracking_data)
 
     response = as_user("bob").post("/tracking_data/delete", json.dumps({"id": "all"}), content_type="application/json")

@@ -62,6 +62,7 @@ def _expected(data_type, fields, data_id):
 
 
 def test_every_registered_type_is_sampled_or_listed():
+    """Guard: a new data type needs a sample in SAMPLES (or an entry in NOT_YET_SAMPLED on purpose)."""
     registered = set(DataManager._data_name_lut)
     assert registered - set(SAMPLES) - NOT_YET_SAMPLED == set(), "add a sample for the new data type"
     assert NOT_YET_SAMPLED - registered == set(), "remove types that no longer exist"
@@ -70,6 +71,7 @@ def test_every_registered_type_is_sampled_or_listed():
 
 @pytest.mark.parametrize("data_type", sorted(SAMPLES))
 def test_save_and_load(manager, data_type):
+    """Each sampled type reads back as written."""
     data_id = _store(manager, data_type, SAMPLES[data_type])
     assert _as_dict(manager, data_id) == _expected(data_type, SAMPLES[data_type], data_id)
 
@@ -91,6 +93,7 @@ def test_transfer_through_the_grpc_stream(manager, data_type):
 
 
 def test_list_of_nested_data_survives_the_stream(manager):
+    """ListData nests other data objects; they cross the stream with their index."""
     with manager.create_data("ListData") as frames:
         for t in (0.0, 1.0):
             with frames.create_data("ScalarData") as scalar:

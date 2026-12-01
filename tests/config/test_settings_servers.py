@@ -30,6 +30,7 @@ def last_json(result):
 
 
 def test_server_settings_come_from_env_and_secret(tmp_path):
+    """On a server: secure cookies, HTTPS redirect and HSTS, database and Valkey credentials from the environment (the Valkey password URL-quoted in the broker URL), URLs from the secret."""
     result = load_settings(with_secret(tmp_path, SERVER_ENV, GOOD_SECRET), PROBE_SERVER)
     assert result.returncode == 0, result.stderr
     s = last_json(result)
@@ -48,29 +49,34 @@ def test_server_settings_come_from_env_and_secret(tmp_path):
     ({"public_base_url": "http://localhost"}, "public_base_url"),
 ])
 def test_server_refuses_unsafe_secret(tmp_path, change, message):
+    """A placeholder secret key, DEBUG on, or a non-HTTPS public URL stops the server at startup."""
     result = load_settings(with_secret(tmp_path, SERVER_ENV, {**GOOD_SECRET, **change}))
     assert result.returncode != 0 and "ImproperlyConfigured" in result.stderr and message in result.stderr
 
 
 @pytest.mark.parametrize("missing", ["DB_PASSWORD", "VALKEY_PASSWD"])
 def test_server_refuses_missing_credentials(tmp_path, missing):
+    """A missing database or Valkey password stops the server instead of falling back to a default."""
     env = {k: v for k, v in SERVER_ENV.items() if k != missing}
     result = load_settings(with_secret(tmp_path, env, GOOD_SECRET))
     assert result.returncode != 0 and missing in result.stderr
 
 
 def test_unset_environment_is_treated_like_a_server(tmp_path):
+    """ENVIRONMENT unset fails closed: the server rules apply, and without their values the backend doesn't start."""
     env = {k: v for k, v in LOCAL_ENV.items() if k != "ENVIRONMENT"}
     result = load_settings(env)
     assert result.returncode != 0 and "Refusing to start" in result.stderr
 
 
 def test_broken_secret_stops_startup_even_locally(tmp_path):
+    """A secret file that isn't JSON is an error everywhere, not silently ignored."""
     result = load_settings(with_secret(tmp_path, LOCAL_ENV, "{not json"))
     assert result.returncode != 0 and "Cannot read the settings secret" in result.stderr
 
 
 def test_local_stack_with_tracked_dev_secret(tmp_path):
+    """The tracked config/backend.json works for the local stack."""
     tracked = json.load(open("config/backend.json"))
     result = load_settings(with_secret(tmp_path, LOCAL_ENV, tracked))
     assert result.returncode == 0, result.stderr

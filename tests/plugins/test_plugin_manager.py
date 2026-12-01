@@ -11,6 +11,7 @@ class FakeSerializer(serializers.Serializer):
 
 
 def test_sync_run_passes_validated_parameters(db, register_plugin, monkeypatch):
+    """Management commands run plugins without Celery; the task still gets the serializer's output, and the run is recorded DONE."""
     seen = {}
     register_plugin("fake", lambda self, parameters, **kwargs: seen.update(parameters) or {})
     monkeypatch.setitem(PluginManager._serializers, "fake", FakeSerializer)
@@ -25,6 +26,7 @@ def test_sync_run_passes_validated_parameters(db, register_plugin, monkeypatch):
 
 
 def test_sync_run_fills_in_serializer_defaults(db, register_plugin, monkeypatch):
+    """Parameters left out get the serializer's defaults, as with a run started from the API."""
     seen = {}
     register_plugin("fake", lambda self, parameters, **kwargs: seen.update(parameters) or {})
     monkeypatch.setitem(PluginManager._serializers, "fake", FakeSerializer)

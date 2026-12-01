@@ -12,7 +12,7 @@ from celery.exceptions import Retry
 from django.core.files.uploadedfile import SimpleUploadedFile
 
 from backend.cleanup import cleanup_upload_orphans, find_upload_orphans
-from backend.models import PluginRun, SportVidUser, Video
+from backend.models import PluginRun, Video
 from backend.plugin_manager import PluginManager, run_plugin
 from backend.plugin_uploads import plugin_upload_root, remove_uploaded_files, uploaded_file_path
 from tests.factories import make_run
@@ -31,13 +31,6 @@ def probe(register_plugin):
     """A plugin without a parameter serializer, so _files reaches the task as the view built it.
     Tests that need it to do something register it again."""
     register_plugin(PROBE, lambda self, **kwargs: {})
-
-
-@pytest.fixture
-def alice(db, client):
-    user = SportVidUser.objects.create_user("alice", "a@example.org", "Correct-Horse-Battery-42")
-    client.force_login(user)
-    return user
 
 
 @pytest.fixture
@@ -61,6 +54,7 @@ def folders(root):
 
 
 def test_the_upload_is_stored_where_the_worker_can_read_it(client, video, uploads, enqueued_tasks):
+    """Stored on the shared data volume (not the backend's /tmp), passed as a plain JSON path, recorded on the run by name."""
     r = submit(client, video, file_query_images=SimpleUploadedFile("me.jpg", b"jpeg bytes"))
     assert r.status_code == 200
 
@@ -74,6 +68,7 @@ def test_the_upload_is_stored_where_the_worker_can_read_it(client, video, upload
 
 
 def test_a_client_cannot_point_a_run_at_a_file_of_its_choice(client, video, uploads, enqueued_tasks):
+    """_files and file paths in the parameters are ignored; only the view sets them, from real uploads."""
     submit(client, video, parameters={"_files": {"query_images": {"value": "x", "path": "/etc/passwd"}},
                                       "query_images": "/etc/passwd"})
 
@@ -83,6 +78,7 @@ def test_a_client_cannot_point_a_run_at_a_file_of_its_choice(client, video, uplo
 
 
 def test_paths_outside_the_upload_folder_are_neither_read_nor_removed(uploads, tmp_path):
+    """Second line of defence: a stored path outside the upload folder is never opened or deleted."""
     outside = tmp_path / "elsewhere" / "file.jpg"
     outside.parent.mkdir()
     outside.write_bytes(b"x")
@@ -94,6 +90,7 @@ def test_paths_outside_the_upload_folder_are_neither_read_nor_removed(uploads, t
 
 
 def test_a_run_that_cannot_start_removes_its_upload(client, video, uploads, enqueued_tasks, monkeypatch):
+    """If the run can't be created, its upload folder is removed at once."""
     monkeypatch.setattr(PluginManager, "__call__", lambda self, *a, **k: None)
 
     r = submit(client, video, file_query_images=SimpleUploadedFile("me.jpg", b"x"))
@@ -103,6 +100,7 @@ def test_a_run_that_cannot_start_removes_its_upload(client, video, uploads, enqu
 
 
 def test_an_upload_that_is_too_large_leaves_nothing(client, alice, video, uploads, enqueued_tasks):
+    """Over max_file_size: 413, and no upload folder is left behind."""
     alice.max_file_size = 10
     alice.save()
 
@@ -120,6 +118,7 @@ def _run_with_upload(client, video, enqueued_tasks):
 
 def test_the_task_reads_the_upload_and_the_folder_goes_when_it_is_done(
         client, video, uploads, enqueued_tasks, register_plugin):
+    """The task reads the file through uploaded_file_path; the folder is removed once the run is DONE."""
     read = []
 
     def call(self, parameters=None, **kwargs):
@@ -137,6 +136,7 @@ def test_the_task_reads_the_upload_and_the_folder_goes_when_it_is_done(
 
 
 def test_the_folder_goes_when_the_run_fails(client, video, uploads, enqueued_tasks, register_plugin):
+    """A failed run removes its upload folder too."""
     def call(self, **kwargs):
         raise RuntimeError("model crashed")
     register_plugin(PROBE, call)
@@ -166,6 +166,7 @@ def test_the_folder_stays_while_the_task_waits_to_retry(client, video, uploads, 
 
 
 def test_leftovers_of_a_crashed_worker_are_swept(uploads, settings):
+    """A worker killed mid-run can't remove its folder; the orphan cleanup removes folders older than ORPHAN_CLEANUP_MIN_AGE."""
     settings.ORPHAN_CLEANUP_DELETE = True
     settings.PLUGIN_RUN_TIMEOUT = 12 * 3600
     settings.ORPHAN_CLEANUP_MIN_AGE = 24 * 3600
@@ -184,6 +185,7 @@ def test_leftovers_of_a_crashed_worker_are_swept(uploads, settings):
 
 
 def test_uploads_are_kept_at_least_as_long_as_a_run_may_take(uploads, settings):
+    """A folder younger than PLUGIN_RUN_TIMEOUT may belong to a run still going; a smaller requested minimum age doesn't apply."""
     settings.PLUGIN_RUN_TIMEOUT = 12 * 3600
     os.makedirs(os.path.join(uploads, "run-a"))
     then = time.time() - 11 * 3600

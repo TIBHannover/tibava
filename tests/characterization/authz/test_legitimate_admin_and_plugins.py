@@ -27,6 +27,7 @@ def test_admin_can_delete_another_user(as_user, world):
 
 
 def test_user_can_update_own_email(as_user, world):
+    """Non-admins still edit their own account."""
     response = post_json(as_user("bob"), "/user/update", {"params": {"email": "new@example.org"}})
     assert response.json()["status"] == "ok"
     world.bob.refresh_from_db()
@@ -56,6 +57,7 @@ def _validate(plugin, parameters):
 @pytest.mark.parametrize("detector", ["yolox", "yolox_dancetrack", "yolox_sportsmot", "yolox_sn_player", "yolo11",
                                       "yolo11_sn_player", "rfdetr", "rfdetr_sn_player"])
 def test_detector_presets_validate(db, detector):
+    """Every preset the UI offers still validates and keeps its own checkpoint."""
     from backend.serializers.object_tracker import DETECTOR_DEFAULTS
 
     params = _validate("object_tracker", {"detector": detector})
@@ -64,6 +66,7 @@ def test_detector_presets_validate(db, detector):
 
 @pytest.mark.parametrize("detector", ["yolo11", "rfdetr", "rfdetr_sn_ball"])
 def test_detector_accepts_its_preset_checkpoint_explicitly(db, detector):
+    """Clients that send the preset's own checkpoint are not refused."""
     from backend.serializers.object_tracker import DETECTOR_DEFAULTS
 
     checkpoint = DETECTOR_DEFAULTS[detector]["checkpoint"]
@@ -78,6 +81,7 @@ def test_detector_accepts_its_preset_checkpoint_explicitly(db, detector):
     "/models/reid/osnet_ibn_ms_d_c.pth.tar",
 ])
 def test_reid_accepts_frontend_checkpoints(world, checkpoint):
+    """The MS+D+C OSNet files older clients send are accepted, but the checkpoint used follows model_name."""
     from backend.serializers.osnet_reid import MODEL_CHECKPOINT
 
     # accepted, but the checkpoint follows model_name (weights are loaded strictly; the frontend sends

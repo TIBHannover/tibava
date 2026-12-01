@@ -25,12 +25,14 @@ def test_add_results_false_lists_results_without_their_data(as_user, world, valu
 
 @pytest.mark.parametrize("params", [{}, {"add_results": "true"}])
 def test_results_come_with_data_by_default_and_on_request(as_user, world, params):  # noqa: F811
+    """Leaving the flag out keeps the old behaviour (with data)."""
     entries = _results(as_user("alice"), video_id=world.video.id.hex, **params)
     assert "data" in entries[world.result.id.hex]
 
 
 @pytest.mark.parametrize("url", ["/plugin/run/list", "/plugin/list"])
 def test_run_listings_read_the_flag_as_a_boolean(as_user, world, url, monkeypatch):  # noqa: F811
+    """The run listings read add_results the same way: "false" means without results."""
     from backend.plugin_manager import PluginManager
 
     monkeypatch.setattr(PluginManager, "get_results", lambda self, run: {"r": 1})
@@ -62,6 +64,7 @@ def test_deleting_a_video_row_removes_everything_it_owned(db):
 
 
 def test_deleting_one_video_leaves_the_files_of_others(db):
+    """Videos share the sharded media folders; a delete removes only its own files."""
     owner = make_user()
     video, other = make_video(owner, ext=".tar.gz"), make_video(owner, ext=".tar.gz")
     _write(media_path_to_file(video.id.hex, ".tar.gz"))
@@ -75,15 +78,9 @@ def test_deleting_one_video_leaves_the_files_of_others(db):
 
 
 def test_a_video_without_an_extension_does_not_take_its_folder_for_a_file(db):
+    """With ext "" the original's path is the HLS folder's path; removing it as a file used to raise."""
     video = make_video(make_user(), ext="")
     Video.objects.filter(id=video.id).delete()  # must not raise (os.remove on the HLS folder)
-
-
-@pytest.fixture
-def alice(db, client):
-    user = make_user()
-    client.force_login(user)
-    return user
 
 
 def _csv_files(root):
@@ -107,6 +104,7 @@ def test_tracking_upload_whose_conversion_cannot_start_leaves_nothing_behind(cli
 
 
 def test_plugin_upload_that_is_too_large_leaves_no_temp_folder(client, alice, settings, tmp_path):
+    """Rejected uploads leave nothing behind in the shared upload folder."""
     from backend.plugin_uploads import plugin_upload_root
 
     settings.DATA_CACHE_ROOT = f"{tmp_path}/cache/"

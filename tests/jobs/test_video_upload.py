@@ -1,6 +1,5 @@
 """video/upload stores the file, creates a PROCESSING Video and enqueues the HLS conversion (T9, T17)."""
 import json
-import os
 import types
 import uuid
 
@@ -10,16 +9,8 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from backend.models import Video
 from backend.tasks import convert_video
 from backend.utils import media_path_to_file
-from tests.factories import make_user
 
 VIDEO_BYTES = b"\x00" * 1000
-
-
-@pytest.fixture
-def alice(db, client):
-    user = make_user("alice")
-    client.force_login(user)
-    return user
 
 
 def upload(client, name="match.mp4", **fields):
@@ -31,6 +22,7 @@ def conversions(enqueued_tasks):
 
 
 def test_upload_enqueues_the_hls_conversion(client, alice, enqueued_tasks):
+    """The original is stored where the conversion reads it, the video row is PROCESSING, and the conversion is enqueued with its task id kept for cancelling."""
     r = upload(client)
 
     assert r.json()["status"] == "ok"
@@ -46,6 +38,7 @@ def test_upload_enqueues_the_hls_conversion(client, alice, enqueued_tasks):
 
 
 def test_upload_passes_the_requested_analysers_on(client, alice, enqueued_tasks):
+    """Analysers ticked in the upload dialog are handed to the conversion, which starts them once the video is converted."""
     upload(client, analyser="object_tracker,thumbnail")
     [(_, _, analysers)] = conversions(enqueued_tasks)
     assert analysers == ["object_tracker", "thumbnail"]
@@ -58,12 +51,14 @@ def test_upload_passes_the_requested_analysers_on(client, alice, enqueued_tasks)
     ({"sport": "basketball", "fieldLength": "", "fieldWidth": "not a number"}, (28.0, 15.0)),
 ])
 def test_field_size_defaults_to_the_sport(client, alice, fields, expected):
+    """The pitch size comes from the form, else from the sport's standard pitch; unparsable values count as missing, a decimal comma is accepted."""
     upload(client, **fields)
     video = Video.objects.get()
     assert (video.field_length, video.field_width) == expected
 
 
 def test_upload_rejects_other_file_types(client, alice, enqueued_tasks):
+    """Only the accepted container formats are stored; nothing is written and no storage is counted for the rest."""
     r = upload(client, name="match.avi")
 
     assert r.json()["type"] == "wrong_file_extension"

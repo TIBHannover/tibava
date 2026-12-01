@@ -73,6 +73,7 @@ def found(**kwargs):
 
 
 def test_results_and_their_images_are_kept(predictions, run):
+    """A result's .zip and the .jpg images extracted from it are kept while its row exists."""
     scalar = store_scalar(predictions)
     images, jpgs = store_images(predictions)
     PluginRunResult.objects.create(plugin_run=run, name="s", data_id=scalar, type=PluginRunResult.TYPE_SCALAR)
@@ -144,6 +145,7 @@ def test_images_of_an_unreadable_result_are_orphans(predictions, run):
 
 
 def test_an_io_error_on_an_image_result_stops_the_pass(predictions, run, monkeypatch, settings):
+    """A permission or I/O error on a kept result is not a broken result: the pass stops instead of taking its images for orphans."""
     import zipfile
 
     settings.ORPHAN_CLEANUP_DELETE = True
@@ -161,6 +163,7 @@ def test_an_io_error_on_an_image_result_stops_the_pass(predictions, run, monkeyp
 
 
 def test_orphans_are_removed_when_deleting_is_on(predictions, run, settings):
+    """A kept image result stays with its images; the orphaned one goes with its images."""
     settings.ORPHAN_CLEANUP_DELETE = True
     kept, kept_jpgs = store_images(predictions)
     PluginRunResult.objects.create(plugin_run=run, name="images", data_id=kept, type=PluginRunResult.TYPE_IMAGES)
@@ -184,6 +187,7 @@ def test_orphans_are_only_reported_by_default(predictions, run):
 
 
 def test_nothing_is_deleted_without_any_result_row(predictions, settings, caplog):
+    """A fresh or wrong database would make every result look orphaned."""
     settings.ORPHAN_CLEANUP_DELETE = True
     stray = store_scalar(predictions)
     age(files(predictions))
@@ -194,6 +198,7 @@ def test_nothing_is_deleted_without_any_result_row(predictions, settings, caplog
 
 
 def test_anything_outside_the_layout_is_ignored(predictions, run):
+    """Video asset folders and other files at the top of /predictions are not results."""
     PluginRunResult.objects.create(plugin_run=run, name="k", data_id=store_scalar(predictions),
                                    type=PluginRunResult.TYPE_SCALAR)
     root = Path(predictions.data_dir)
@@ -207,6 +212,7 @@ def test_anything_outside_the_layout_is_ignored(predictions, run):
 
 
 def test_the_scheduled_task_and_command_cover_every_folder(predictions, run, capsys, settings, tmp_path):
+    """The beat task reports media, predictions and uploads; the command lists and deletes predictions too."""
     settings.DATA_CACHE_ROOT = f"{tmp_path}/cache/"
     from backend.tasks.convert_video import cleanup_orphans
 

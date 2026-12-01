@@ -32,15 +32,24 @@ def dotenv():
     return dict(line.split("=", 1) for line in (ROOT / ".env").read_text().splitlines() if "=" in line and not line.startswith("#"))
 
 
-@pytest.mark.parametrize("name", ["deploy.yml", "deploy.cuda.yml", "deploy.dev.yml", "deploy.prod.yml"])
+RAY_CONFIGS = ["deploy.yml", "deploy.cuda.yml", "deploy.dev.yml", "deploy.prod.yml"]
+
+
+@pytest.mark.parametrize("name", RAY_CONFIGS)
 def test_every_application_is_a_registered_plugin(name):
-    config = ray_config(name)
+    """Every deployed application names a plugin that exists (no typo, no removed plugin)."""
     assert applications(name) <= ray_plugins()
-    for app in config["applications"]:
+
+
+@pytest.mark.parametrize("name", RAY_CONFIGS)
+def test_every_application_is_named_and_routed_after_its_plugin(name):
+    """The analyser calls a plugin at /<plugin name>, so name, model and route prefix must agree."""
+    for app in ray_config(name)["applications"]:
         assert app["name"] == app["args"]["model"] and app["route_prefix"] == f"/{app['name']}"
 
 
 def test_local_configs_deploy_the_same_plugins():
+    """The CPU and the GPU local stack offer the same plugins."""
     assert applications("deploy.yml") == applications("deploy.cuda.yml")
 
 
@@ -78,24 +87,35 @@ def test_every_backend_plugin_can_run_on_the_local_stack():
 
 @pytest.mark.django_db
 def test_every_ray_plugin_is_used_by_a_backend_plugin():
+    """Guard: Ray plugins no task calls must be listed in GENERIC_UNUSED_RAY_PLUGINS on purpose."""
     used = {name for cls in backend_tasks().values() for name in getattr(cls, "ray_plugins", ())}
     assert ray_plugins() - used == GENERIC_UNUSED_RAY_PLUGINS
 
 
 def test_local_stack_ray_port():
+    """Both local Ray configs listen on the port the analyser is told in .env."""
     port = int(dotenv()["INFERENCE_RAY_PORT"])
     assert ray_config("deploy.yml")["http_options"]["port"] == port
     assert ray_config("deploy.cuda.yml")["http_options"]["port"] == port
 
 
+def server_services(env):
+    return yaml.safe_load((ROOT / f"docker-compose.{env}.yml").read_text())["services"]
+
+
 @pytest.mark.parametrize("env, port", [("dev", 8001), ("prod", 8000)])
 def test_server_stack_uses_its_own_ray_config_and_port(env, port):
-    compose = yaml.safe_load((ROOT / f"docker-compose.{env}.yml").read_text())
-    services = compose["services"]
+    """Each server stack starts its own Ray config, and its analyser calls that config's port."""
+    services = server_services(env)
     assert f"/app/inference_ray/deploy.{env}.yml" in str(services["inference_ray"]["command"])
     assert f"INFERENCE_RAY_PORT={port}" in [e.split(" ")[0] for e in services["analyser"]["environment"]]
     assert ray_config(f"deploy.{env}.yml")["http_options"]["port"] == port
-    for name, service in services.items():
+
+
+@pytest.mark.parametrize("env", ["dev", "prod"])
+def test_every_server_service_reads_its_env_file_and_configures_logging(env):
+    """Every service of a server stack reads that stack's env file and sets its log options."""
+    for name, service in server_services(env).items():
         assert f"/opt/deploy/.env.{env}" in service.get("env_file", [f"/opt/deploy/.env.{env}"]), name
         assert "logging" in service, name
 
@@ -114,11 +134,13 @@ def test_containers_never_build_packages_at_startup(name):
 
 
 def test_images_install_the_workspace():
+    """The images must contain the workspace packages, since containers never sync at startup (above)."""
     assert "--no-install-workspace" not in (ROOT / "Dockerfile").read_text()
     assert "--no-install-workspace" not in (RAY / "Dockerfile").read_text()
 
 
 def test_analyser_config_only_uses_variables_from_the_env_file():
+    """Every ${VAR} in analyser/config.yml is defined in .env."""
     text = "\n".join(l for l in (ROOT / "analyser" / "config.yml").read_text().splitlines() if not l.lstrip().startswith("#"))
     assert set(re.findall(r"\$\{(\w+)\}", text)) <= set(dotenv())
 
