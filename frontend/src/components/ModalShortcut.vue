@@ -59,10 +59,11 @@
         </v-data-table>
       </v-card-text>
       <v-card-actions class="pt-0">
-        <v-btn class="mr-4" @click="submit" :disable="isSubmitting">
+        <v-spacer></v-spacer>
+        <v-btn @click="dialog = false">{{ $t("modal.shortcut.close") }}</v-btn>
+        <v-btn color="accent" @click="submit" :disable="isSubmitting">
           {{ $t("modal.shortcut.update") }}
         </v-btn>
-        <v-btn @click="dialog = false">{{ $t("modal.shortcut.close") }}</v-btn>
       </v-card-actions>
     </v-card>
   </v-dialog>

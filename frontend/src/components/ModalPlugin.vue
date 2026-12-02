@@ -143,9 +143,11 @@
 
       <v-spacer></v-spacer>
       <v-card-actions class="pt-0">
+        <v-spacer></v-spacer>
+        <v-btn @click="dialog = false">{{ $t("modal.plugin.close") }}</v-btn>
         <v-btn
           v-if="tab == 0"
-          class="mr-4"
+          color="accent"
           :disabled="!checkbox"
           @click="tab++"
         >
@@ -153,6 +155,7 @@
         </v-btn>
         <v-btn
           v-if="tab == 1"
+          color="accent"
           :disabled="!selected"
           @click="
             runPlugin(
@@ -163,7 +166,6 @@
           "
           >{{ $t("modal.plugin.run") }}</v-btn
         >
-        <v-btn @click="dialog = false">{{ $t("modal.plugin.close") }}</v-btn>
       </v-card-actions>
     </v-card>
   </v-dialog>

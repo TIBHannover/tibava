@@ -70,9 +70,13 @@
       </v-card-text>
       <v-spacer></v-spacer>
       <v-card-actions class="pt-0">
+        <v-spacer></v-spacer>
+        <v-btn @click="dialog = false">{{
+          $t("modal.video.upload.close")
+        }}</v-btn>
         <v-btn
           v-if="tab == 0"
-          class="mr-4"
+          color="accent"
           :disabled="!checkbox"
           @click="tab++"
         >
@@ -80,15 +84,12 @@
         </v-btn>
         <v-btn
           v-if="tab == 1"
-          class="mr-4"
+          color="accent"
           :disabled="disabled"
           @click="upload_video"
         >
           {{ $t("modal.video.upload.upload") }}
         </v-btn>
-        <v-btn @click="dialog = false">{{
-          $t("modal.video.upload.close")
-        }}</v-btn>
       </v-card-actions>
     </v-card>
   </v-dialog>

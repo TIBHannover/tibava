@@ -15,7 +15,7 @@
         </v-btn>
       </v-card-title>
       <v-card-text>
-        <v-tabs vertical class="tabs-left">
+        <v-tabs v-model="tab" vertical class="tabs-left">
           <v-tab
             v-for="export_format in export_formats_sorted"
             :key="export_format.name"
@@ -33,26 +33,22 @@
                 <Parameters :parameters="export_format.parameters">
                 </Parameters>
               </v-card-text>
-
-              <v-card-actions class="pt-0">
-                <v-btn
-                  @click="
-                    downloadExport(
-                      export_format.export,
-                      export_format.parameters
-                    )
-                  "
-                  >{{ $t("modal.timeline.export_result.export") }}</v-btn
-                >
-              </v-card-actions>
             </v-card>
           </v-tab-item>
         </v-tabs>
       </v-card-text>
       <v-card-actions class="pt-0">
+        <v-spacer></v-spacer>
         <v-btn @click="dialog = false">{{
           $t("modal.timeline.export_result.close")
         }}</v-btn>
+        <v-btn
+          color="accent"
+          @click="
+            downloadExport(selectedFormat.export, selectedFormat.parameters)
+          "
+          >{{ $t("modal.timeline.export_result.export") }}</v-btn
+        >
       </v-card-actions>
     </v-card>
   </v-dialog>
@@ -69,6 +65,7 @@ export default {
   data() {
     return {
       dialog: false,
+      tab: 0,
       export_formats: [
         {
           name: this.$t("modal.timeline.export_result.csv.export_name"),
@@ -111,6 +108,9 @@ export default {
     };
   },
   computed: {
+    selectedFormat() {
+      return this.export_formats_sorted[this.tab];
+    },
     export_formats_sorted() {
       return this.export_formats.slice(0).sort((a, b) => a.name.localeCompare(b.name));
     },

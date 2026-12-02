@@ -10,7 +10,7 @@ export default new Vuetify({
       light: {
         primary: '#1D3557',
         secondary: '#457B9D',
-        accent: '#E63946',
+        accent: '#AE1313',
       },
     },
   },
