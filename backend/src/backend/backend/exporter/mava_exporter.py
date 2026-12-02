@@ -218,7 +218,7 @@ class MAVAExporter(Exporter):
 
         logging.info("Validation in progress...")
 
-        validation = validate_mediapkg(f"{video.id.hex}.mediapkg")
+        validation = validate_mediapkg(output_path)
 
         if validation.valid:
             logging.info("Package is valid.")
