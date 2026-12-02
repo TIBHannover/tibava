@@ -13,18 +13,23 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+def get_extension(filename) -> str:
+    """Returns the last extension in lower case, e.g. ".mp4" for "clip.h264.MP4".
+
+    Only the last suffix counts, so that dots in the file name do not become
+    part of the extension.
+    """
+    return Path(filename).suffix.lower()
+
+
 def check_extension(filename: Path, extensions: list):
-    if isinstance(filename, str):
-        filename = Path(filename)
-    extension = "".join(filename.suffixes)
-    extension.lower()
-    return extension in extensions
+    return get_extension(filename) in extensions
 
 
 def download_file(file, output_dir, output_name=None, max_size=None, extensions=None):
     try:
         path = Path(file.name)
-        ext = "".join(path.suffixes)
+        ext = get_extension(path)
         if output_name is not None:
             output_path = os.path.join(output_dir, f"{output_name}{ext}")
         else:
@@ -59,7 +64,7 @@ def download_url(url, output_dir, output_name=None, max_size=None, extensions=No
         params = cgi.parse_header(response.headers.get("Content-Disposition", ""))[-1]
         if "filename" in params:
             filename = os.path.basename(params["filename"])
-            ext = "".join(Path(filename).suffixes)
+            ext = get_extension(filename)
             if extensions is not None:
                 if ext not in extensions:
                     return {
