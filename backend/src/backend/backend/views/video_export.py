@@ -560,6 +560,26 @@ class VideoExport(View):
                     }
                 )
 
+            elif request.POST.get("format") == "mava":
+                exporter_manager = ExporterManager()
+                exporter_job = exporter_manager(
+                    "mava", video_db, parameters=input_parameters
+                )
+                # result = self.export_mava(parameters, video_db)
+
+                return JsonResponse(
+                    {
+                        "status": "ok",
+                        "job_id": exporter_job["job_id"],
+                        # "file": result,
+                        # "video_name": video_db.name,
+                        # "extension": "zip",
+                    }
+                )
+                # return JsonResponse(
+                #     {"status": "ok", "file": result, "extension": "mediapkg"}
+                # )
+
             return JsonResponse({"status": "error", "type": "unknown_format"})
 
         except Exception:

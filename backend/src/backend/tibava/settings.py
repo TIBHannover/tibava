@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/2.1/ref/settings/
 import os
 import tomllib
 from pathlib import Path
+
 from dotenv import load_dotenv
 from tibava_utils import get_element
 

@@ -7,7 +7,7 @@ authors = [
     { name = "matthias springstein", email = "matthias.springstein@gmail.com" },
 ]
 requires-python = ">=3.12"
-dependencies = ["tibava_interface", "tibava_utils"]
+dependencies = ["tibava_interface", "tibava_utils", "mava-exchange"]
 
 [tool.uv]
 package = true
@@ -15,3 +15,4 @@ package = true
 [tool.uv.sources]
 tibava_interface = { workspace = true }
 tibava_utils = { workspace = true }
+mava-exchange = { git = "https://github.com/sdsc-ordes/mava-exchange.git" }
