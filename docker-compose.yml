@@ -85,11 +85,17 @@ services:
 
     volumes:
       - type: bind
+        source: ./backend/
+        target: /app/backend
+      - type: bind
         source: ./data/media/
         target: /media
       - type: bind
         source: ./data/predictions
         target: /predictions
+      - type: bind
+        source: ./data/exports/
+        target: /exports
       - type: bind
         source: ./data/backend_cache
         target: /cache
@@ -117,11 +123,17 @@ services:
 
     volumes:
       - type: bind
+        source: ./backend/
+        target: /app/backend
+      - type: bind
         source: ./data/media/
         target: /media
       - type: bind
         source: ./data/predictions
         target: /predictions
+      - type: bind
+        source: ./data/exports/
+        target: /exports
       - type: bind
         source: ./data/backend_cache
         target: /cache
@@ -156,4 +168,10 @@ services:
       - type: bind
         source: ./data/media/
         target: /media
+      - type: bind
+        source: ./data/exports/
+        target: /exports
+      - type: bind
+        source: ./data/tmp
+        target: /tmp
     working_dir: /app/frontend

@@ -31,9 +31,10 @@ RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
 
 # 3. NOW copy the actual source code (editing .py files only invalidates from here down)
 COPY packages/ /app/packages/
-COPY backend/ /app/backend/
 COPY analyser/ /app/analyser/
 COPY inference_ray/ /app/inference_ray/
+# Copy only the pyproject.toml for the rest of the sub projects
+COPY backend/pyproject.toml /app/backend/pyproject.toml
 
 # 4. Install your local workspace packages into the existing .venv (~1-2 seconds, zero downloads)
 RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
