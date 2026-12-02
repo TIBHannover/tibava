@@ -456,9 +456,9 @@ export default {
               parameters: [
                 {
                   field: "slider",
-                  min: 0.3,
-                  max: 0.7,
-                  value: 0.5,
+                  min: 0.2,
+                  max: 0.6,
+                  value: 0.4,
                   step: 0.01,
                   name: "cluster_threshold",
                   hint_right: this.$t(
@@ -468,6 +468,22 @@ export default {
                     "modal.plugin.face_clustering.threshold.hint_left"
                   ),
                 },
+                {
+                  field: "slider",
+                  min: 0,
+                  max: 0.2,
+                  value: 0.1,
+                  step: 0.01,
+                  name: "min_face_height",
+                  hint_right: this.$t(
+                    "modal.plugin.face_clustering.min_face_height.hint_right"
+                  ),
+                  hint_left: this.$t(
+                    "modal.plugin.face_clustering.min_face_height.hint_left"
+                  ),
+                },
+              ],
+              optional_parameters: [
                 {
                   field: "slider",
                   min: 1,
@@ -496,22 +512,6 @@ export default {
                     "modal.plugin.face_clustering.max_faces.hint_left"
                   ),
                 },
-                {
-                  field: "slider",
-                  min: 0,
-                  max: 1.0,
-                  value: 0.1,
-                  step: 0.05,
-                  name: "min_face_height",
-                  hint_right: this.$t(
-                    "modal.plugin.face_clustering.min_face_height.hint_right"
-                  ),
-                  hint_left: this.$t(
-                    "modal.plugin.face_clustering.min_face_height.hint_left"
-                  ),
-                },
-              ],
-              optional_parameters: [
                 {
                   field: "select_options",
                   text: this.$t(

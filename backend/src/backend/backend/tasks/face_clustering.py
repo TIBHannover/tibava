@@ -32,7 +32,7 @@ class FaceClusteringParser(Parser):
             "clustering_method": {"parser": str, "default": "DBScan"},
             "cluster_threshold": {
                 "parser": float,
-                "default": 0.5,
+                "default": 0.4,
             },  # agglomerative, dbscan
             "metric": {"parser": str, "default": "cosine"},  # dbscan
             # other params
