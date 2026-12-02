@@ -82,6 +82,7 @@ class PluginManager:
         if plugin in self._parser:
             parameters = self._parser[plugin]()(parameters)
         else:
+            logging.warning(f"No parser available for plugin {plguin}")
             parameters = {}
 
         result = {"status": True}

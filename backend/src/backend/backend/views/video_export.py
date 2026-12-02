@@ -18,7 +18,6 @@ import yaml
 from django.conf import settings
 from django.http import JsonResponse
 from django.views import View
-from pympi.Elan import Eaf, to_eaf
 from tibava_data import Annotation as Data_Annotation
 from tibava_data import DataManager, Shot
 
@@ -462,382 +461,6 @@ class VideoExport(View):
 
         return buffer.getvalue()
 
-    def export_individual_csv(self, parameters, video_db):
-        include_category = parameters.get("include_category", True)
-        use_timestamps = parameters.get("use_timestamps", True)
-        use_seconds = parameters.get("use_seconds", True)
-
-        timeline_annotations = []
-        timeline_names = []
-
-        data_manager = DataManager("/predictions/")
-
-        for timeline_db in Timeline.objects.filter(video=video_db):
-            annotations = {}
-            tl_type = timeline_db.plugin_run_result
-            # print(f"{timeline_db.name} --> {tl_type=}")
-
-            # if the type of the timeline is scalar convert it to elan format
-            if tl_type is not None:
-                annotations["start in seconds"] = []
-                if use_timestamps:
-                    annotations["start hh:mm:ss.ms"] = []
-                annotations["annotations"] = []
-
-                data = data_manager.load(timeline_db.plugin_run_result.data_id)
-
-                # if it is not of type SCALAR, skip it
-                with data:
-                    if tl_type.type == PluginRunResult.TYPE_SCALAR:
-                        y = np.asarray(data.y)
-                        # print(f"Data {len(y)}\n {y}")
-                        time = np.asarray(data.time)
-                        # print(f"Data {len(time)}\n {time}")
-                        for i, time_stamp in enumerate(time):
-                            annotations["start in seconds"].append(time_stamp)
-                            annotations["annotations"].append(round(float(y[i]), 5))
-                            if use_timestamps:
-                                annotations["start hh:mm:ss.ms"].append(
-                                    time_to_string(time_stamp, loc="en")
-                                )
-                    elif tl_type.type == PluginRunResult.TYPE_RGB_HIST:
-                        colors = np.asarray(data.colors)
-                        # print(f"Data {len(colors)}\n {colors}")
-                        time = np.asarray(data.time)
-                        # print(f"Data {len(time)}\n {time}")
-                        for i, time_stamp in enumerate(time):
-                            annotations["start in seconds"].append(time_stamp)
-                            annotations["annotations"].append(colors[i])
-                            if use_timestamps:
-                                annotations["start hh:mm:ss.ms"].append(
-                                    time_to_string(time_stamp, loc="en")
-                                )
-                    else:
-                        continue
-
-            else:
-                times = []
-                durations = []
-
-                shot_timeline_segments = TimelineSegment.objects.filter(
-                    timeline=timeline_db
-                )
-
-                for segment in shot_timeline_segments:
-                    times.append(segment.start)
-                    durations.append(segment.end - segment.start)
-
-                time_duration = sorted(
-                    list(set(zip(times, durations))), key=lambda x: x[0]
-                )
-
-                # start
-                if use_timestamps:
-                    annotations["start hh:mm:ss.ms"] = [
-                        time_to_string(t[0], loc="en") for t in time_duration
-                    ]
-
-                if use_seconds:
-                    annotations["start in seconds"] = [str(t[0]) for t in time_duration]
-
-                # duration
-                if use_timestamps:
-                    annotations["duration hh:mm:ss.ms"] = [
-                        time_to_string(t[1], loc="en") for t in time_duration
-                    ]
-
-                if use_seconds:
-                    annotations["duration in seconds"] = [
-                        str(t[1]) for t in time_duration
-                    ]
-
-                annotations["annotations"] = []
-
-                for segment in shot_timeline_segments:
-                    if len(segment.timelinesegmentannotation_set.all()) > 0:
-                        all_annotations = []
-                        for (
-                            segment_annotation_db
-                        ) in segment.timelinesegmentannotation_set.all():
-                            if (
-                                include_category
-                                and segment_annotation_db.annotation.category
-                            ):
-                                all_annotations.append(
-                                    segment_annotation_db.annotation.category.name
-                                    + "::"
-                                    + segment_annotation_db.annotation.name
-                                )
-                            else:
-                                all_annotations.append(
-                                    segment_annotation_db.annotation.name
-                                )
-                        annotations["annotations"].append(json.dumps(all_annotations))
-                    else:
-                        annotations["annotations"].append("")
-
-            timeline_annotations.append(annotations)
-            timeline_names.append(timeline_db.name)
-
-        # print(len(timeline_annotations))
-
-        # Create a temporary in-memory file to store the zip
-        buffer = io.BytesIO()
-        zip_file = zipfile.ZipFile(buffer, "w")
-
-        # print(timeline_annotations)
-
-        for index, json_obj in enumerate(timeline_annotations):
-            csv_data = json_to_csv(json_obj)
-            filename = f"{timeline_names[index]}.tsv"
-
-            # Write the CSV data to the individual file
-            zip_file.writestr(filename, csv_data)
-
-        # Close the zip file
-        zip_file.close()
-
-        return base64.b64encode(buffer.getvalue()).decode("utf-8")
-
-    def export_data(self, parameters, video_db):
-        include_category = parameters.get("include_category", True)
-        include_video = parameters.get("include_video", True)
-
-        # Create a temporary in-memory file to store the zip
-        buffer = io.BytesIO()
-        zip_file = zipfile.ZipFile(buffer, "w")
-        data_manager = DataManager("/predictions/")
-
-        data_ids = set()
-        for plugin_run_result_db in PluginRunResult.objects.filter(
-            plugin_run__video=video_db
-        ):
-            try:
-                with open(
-                    data_manager.data_path(plugin_run_result_db.data_id), "rb"
-                ) as f:
-                    data_id = plugin_run_result_db.data_id
-                    if data_id not in data_ids:
-                        data_ids.add(data_id)
-                        print(plugin_run_result_db.data_id, flush=True)
-                        print(plugin_run_result_db.plugin_run, flush=True)
-                        # Write the CSV data to the individual file
-                        zip_file.writestr(
-                            f"data/{plugin_run_result_db.data_id}.zip", f.read()
-                        )
-            except Exception as e:
-                print(
-                    f"Could not load data from PluginRunResults: {plugin_run_result_db}"
-                )
-
-        timelines = []
-
-        print(len(Timeline.objects.filter(video=video_db)))
-        for timeline_db in Timeline.objects.filter(video=video_db):
-            print(timeline_db.to_dict(), flush=True)
-            timelines.append(timeline_db.to_dict())
-            if timeline_db.type == Timeline.TYPE_ANNOTATION:
-                with data_manager.create_data(
-                    "AnnotationData", timeline_db.id.hex
-                ) as data:
-                    print("ANNOTATION", data.to_dict(), flush=True)
-                    shot_timeline_segments = TimelineSegment.objects.filter(
-                        timeline=timeline_db
-                    )
-
-                    for segment in shot_timeline_segments:
-                        annotations = []
-
-                        if len(segment.timelinesegmentannotation_set.all()) > 0:
-                            for (
-                                segment_annotation_db
-                            ) in segment.timelinesegmentannotation_set.all():
-                                if (
-                                    include_category
-                                    and segment_annotation_db.annotation.category
-                                ):
-                                    annotations.append(
-                                        segment_annotation_db.annotation.category.name
-                                        + "::"
-                                        + segment_annotation_db.annotation.name
-                                    )
-                                else:
-                                    annotations.append(
-                                        segment_annotation_db.annotation.name
-                                    )
-                        data.annotations.append(
-                            Data_Annotation(
-                                start=segment.start,
-                                end=segment.end,
-                                labels=annotations,
-                            )
-                        )
-
-                with open(data_manager.data_path(data.id), "rb") as f:
-                    zip_file.writestr(f"data/{data.id}.zip", f.read())
-
-        # Save all timelines
-        zip_file.writestr(f"timelines.yml", yaml.safe_dump(timelines).encode())
-
-        # Save all plugin_runs that are done
-        plugin_runs = [
-            x.to_dict()
-            for x in PluginRun.objects.filter(video=video_db)
-            if x.status == PluginRun.STATUS_DONE
-        ]
-        zip_file.writestr(f"plugin_runs.yml", yaml.safe_dump(plugin_runs).encode())
-
-        # Save all plugin_run_results
-        plugin_run_results = [
-            x.to_dict()
-            for x in PluginRunResult.objects.filter(plugin_run__video=video_db)
-        ]
-        zip_file.writestr(
-            f"plugin_run_results.yml", yaml.safe_dump(plugin_run_results).encode()
-        )
-
-        # Save the video
-        if include_video:
-            video_id_hex = video_db.id.hex if not video_db.file else video_db.file.hex
-            with open(media_path_to_video(video_id_hex, video_db.ext), "rb") as f:
-                zip_file.writestr(f"{video_id_hex}.{video_db.ext}", f.read())
-
-        zip_file.writestr(f"video.yml", yaml.safe_dump(video_db.to_dict()).encode())
-
-        meta = {"version": "1.0"}
-        zip_file.writestr(f"meta.yml", yaml.safe_dump(meta).encode())
-
-        # Close the zip file
-        zip_file.close()
-
-        return base64.b64encode(buffer.getvalue()).decode("utf-8")
-
-    def export_elan(self, parameters, video_db):
-        eaf = Eaf(author="")
-        eaf.remove_tier("default")
-        eaf.add_linked_file(file_path=f"{video_db.id.hex}.mp4", mimetype="video/mp4")
-
-        # get the boundary information from the timeline selected in parameters
-        try:
-            shot_timeline_db = Timeline.objects.get(
-                id=parameters.get("shot_timeline_id")
-            )
-        except Timeline.DoesNotExist:
-            raise Exception
-
-        aggregation = ["max", "min", "mean"][parameters.get("aggregation")]
-
-        # if the timeline is not of type annotation, raise an Exception
-        if shot_timeline_db.type != Timeline.TYPE_ANNOTATION:
-            raise Exception
-
-        # get the shots from the boundary timeline
-        shots = []
-        shot_timeline_segments = TimelineSegment.objects.filter(
-            timeline=shot_timeline_db
-        )
-        for x in shot_timeline_segments:
-            shots.append(Shot(start=x.start, end=x.end))
-
-        data_manager = DataManager("/predictions/")
-
-        # for all timelines
-        for timeline_db in Timeline.objects.filter(video=video_db):
-            tier = timeline_db.name
-
-            # ignore timelines with the same name TODO: check if there is a better way
-            if tier in list(eaf.tiers.keys()):
-                continue
-            eaf.add_tier(tier_id=tier)
-            # store all annotations
-
-            tl_type = timeline_db.plugin_run_result
-
-            # if the type of the timeline is scalar convert it to elan format
-            if tl_type is not None:
-                # if it is not of type SCALAR, skip it
-                if tl_type.type != PluginRunResult.TYPE_SCALAR:
-                    continue
-
-                scalar_data = data_manager.load(timeline_db.plugin_run_result.data_id)
-                with scalar_data:
-                    y = np.asarray(scalar_data.y)
-                    time = np.asarray(scalar_data.time)
-                    for i, shot in enumerate(shots):
-                        annotations = []
-                        shot_y_data = y[
-                            np.logical_and(time >= shot.start, time <= shot.end)
-                        ]
-                        # print(f"{shot.start} - {shot.end}")
-
-                        if len(shot_y_data) <= 0:
-                            continue
-
-                        y_agg = 0
-
-                        if aggregation == "mean":
-                            y_agg = np.mean(shot_y_data)
-                        if aggregation == "max":
-                            y_agg = np.max(shot_y_data)
-                        if aggregation == "min":
-                            y_agg = np.min(shot_y_data)
-
-                        start_time = int(shot.start * 1000)
-                        end_time = int(shot.end * 1000)
-                        anno = str(round(float(y_agg), 3))
-
-                        annotations.append(f"value:{anno}")
-                        if len(annotations) > 0:
-                            eaf.add_annotation(
-                                tier,
-                                start=start_time,
-                                end=end_time,
-                                value=", ".join(annotations),
-                            )
-            # if it is an annotation timeline already, just export it
-            else:
-                for id, segment_db in enumerate(timeline_db.timelinesegment_set.all()):
-                    start_time = int(segment_db.start * 1000)
-                    end_time = int(segment_db.end * 1000)
-                    # print(f"{start_time} - {end_time}")
-                    # TODO: check why this occurs
-                    if start_time <= end_time:
-                        continue
-                    annotations = []
-                    # if the timeline contains annotations, export them
-                    if len(segment_db.timelinesegmentannotation_set.all()) > 0:
-                        annotations = []
-                        for (
-                            segment_annotation_db
-                        ) in segment_db.timelinesegmentannotation_set.all():
-                            category = segment_annotation_db.annotation.category
-                            name = segment_annotation_db.annotation.name
-                            if category is not None:
-                                anno = f"{category.name}:{name}"
-                            else:
-                                anno = f"{name}"
-                            annotations.append(anno)
-                        if len(annotations) > 0:
-                            eaf.add_annotation(
-                                tier,
-                                start=start_time,
-                                end=end_time,
-                                value="; ".join(annotations),
-                            )
-                    else:
-                        # if it does not contain annotations, export the boundaries with placeholder values (here: shot number)
-                        eaf.add_annotation(
-                            tier, start=start_time, end=end_time, value=f"value:{id}"
-                        )
-
-        stdout = sys.stdout
-        sys.stdout = str_out = StringIO()
-        to_eaf(file_path="-", eaf_obj=eaf)
-        sys.stdout = stdout
-        result = str_out.getvalue()
-
-        return result
-
     def post(self, request):
         try:
             if not request.user.is_authenticated:
@@ -894,8 +517,9 @@ class VideoExport(View):
 
             elif request.POST.get("format") == "individual_csv":
                 exporter_manager = ExporterManager()
-                exporter_job = exporter_manager("csv", video_db)
-                result = self.export_individual_csv(parameters, video_db)
+                exporter_job = exporter_manager(
+                    "csv", video_db, parameters=input_parameters
+                )
                 return JsonResponse(
                     {
                         "status": "ok",
@@ -907,24 +531,32 @@ class VideoExport(View):
                 )
 
             elif request.POST.get("format") == "elan":
-                result = self.export_elan(parameters, video_db)
+                exporter_manager = ExporterManager()
+                exporter_job = exporter_manager(
+                    "elan", video_db, parameters=input_parameters
+                )
                 return JsonResponse(
                     {
                         "status": "ok",
-                        "file": result,
-                        "video_name": video_db.name,
-                        "extension": "eaf",
+                        "job_id": exporter_job["job_id"],
+                        # "file": result,
+                        # "video_name": video_db.name,
+                        # "extension": "zip",
                     }
                 )
 
             elif request.POST.get("format") == "data":
-                result = self.export_data(parameters, video_db)
+                exporter_manager = ExporterManager()
+                exporter_job = exporter_manager(
+                    "data", video_db, parameters=input_parameters
+                )
                 return JsonResponse(
                     {
                         "status": "ok",
-                        "file": result,
-                        "video_name": video_db.name,
-                        "extension": "zip",
+                        "job_id": exporter_job["job_id"],
+                        # "file": result,
+                        # "video_name": video_db.name,
+                        # "extension": "zip",
                     }
                 )
 

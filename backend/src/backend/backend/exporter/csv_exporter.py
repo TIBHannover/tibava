@@ -26,12 +26,14 @@ from backend.utils.parser import Parser
 @ExporterManager.export_parser("csv")
 class CSVExporterParser(Parser):
     def __init__(self):
+
         self.valid_parameter = {
             "include_category": {"parser": bool, "default": True},
             "use_timestamps": {"parser": bool, "default": True},
             "use_seconds": {"parser": bool, "default": True},
         }
-        super().__init__()
+
+        print(f"CSVExporterParser {dir(self)}", flush=True)
 
 
 @ExporterManager.export_plugin("csv")

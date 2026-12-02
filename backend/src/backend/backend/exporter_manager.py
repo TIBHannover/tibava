@@ -81,11 +81,16 @@ class ExporterManager:
             logging.error("Unknown exporter plugin")
             return {"status": False}
 
+        logging.error(f"PARAMETERS: {parameters}")
+
+        print(f"PARAMETERS: {parameters}", flush=True)
         if plugin in self._parser:
             parameters = self._parser[plugin]()(parameters)
         else:
+            logging.warning(f"No parser available for plugin {plguin}")
             parameters = {}
 
+        logging.error(f"PARAMETERS_parsed: {parameters}")
         exporter_run_db = ExporterRun.objects.create(
             video=video,
             type=plugin,

@@ -1,7 +1,6 @@
 import logging
 from typing import Dict, List
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -10,6 +9,7 @@ class Parser:
         self.valid_parameter = {}
 
     def __call__(self, parameters: Dict = None, **kwargs) -> Dict:
+        print(f"PARSER 1 {parameters}", flush=True)
         if not parameters:
             parameters = []
 
@@ -17,7 +17,9 @@ class Parser:
         for k, v in self.valid_parameter.items():
             if v.get("default"):
                 task_parameter[k] = v.get("default")
-
+        print(f"PARSER 2 {task_parameter}", flush=True)
+        print(f"PARSER 3 {self.valid_parameter}", flush=True)
+        print(f"PARSER 4 {self}", flush=True)
         for p in parameters:
             if p["name"] not in self.valid_parameter:
                 logger.error(f"[Parser] {p['name']} unknown")
