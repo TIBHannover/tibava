@@ -15,3 +15,14 @@ class PitchFilterSerializer(serializers.Serializer):
     action = serializers.ChoiceField(
         choices=["bystander", "remove"], required=False, default="bystander"
     )
+    # optional play area: >= 3 points [{"x", "y"}] whose convex hull replaces the pitch; clicked on the pitch model
+    # (compAreaCoordsRel) or on the video (videoCoordsRel)
+    pitch_limiter = serializers.ListField(
+        child=serializers.DictField(child=serializers.FloatField()), required=False, min_length=3
+    )
+    pitch_limiter_space = serializers.ChoiceField(choices=["pitch", "video"], required=False, default="pitch")
+
+    def validate_pitch_limiter(self, value):
+        if any(set(p) != {"x", "y"} for p in value):
+            raise serializers.ValidationError('Every point needs exactly "x" and "y".')
+        return value
