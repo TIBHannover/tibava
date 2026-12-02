@@ -87,7 +87,7 @@ class ExporterManager:
         if plugin in self._parser:
             parameters = self._parser[plugin]()(parameters)
         else:
-            logging.warning(f"No parser available for plugin {plguin}")
+            logging.warning(f"No parser available for plugin {plugin}")
             parameters = {}
 
         logging.error(f"PARAMETERS_parsed: {parameters}")
