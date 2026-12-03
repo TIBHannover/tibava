@@ -136,7 +136,6 @@ class GTALink:
         """The split tracklets -> {track id (from 1): [(frame, tlwh), ...]}:
         the optional crossing cut, then GTA-Link's connect step or the re-linker; ``feats`` receives the output
         boxes' embeddings per track id."""
-        from gta_link import refine_tracklets as rt
         from .crossings import build_pieces, cut
         from .relink import relink
 
@@ -152,6 +151,7 @@ class GTALink:
                     for p in pieces:
                         feats[gid].extend(tracklets[p].features)
             return out
+        from gta_link import refine_tracklets as rt  # imports torch; the re-link path above does not need it
         merged = rt.merge_tracklets(tracklets, {}, rt.get_distance_matrix(tracklets), seq_name='sportvid',
                                     max_x_range=max_x_range, max_y_range=max_y_range,
                                     merge_dist_thres=self.cfg.merge_dist_thres)

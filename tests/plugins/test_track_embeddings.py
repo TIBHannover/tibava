@@ -63,7 +63,12 @@ def player(v):
     return "A" if np.asarray(v) @ EMBEDDING["A"] > 0.9 else "B"
 
 
-@pytest.mark.parametrize("relink", [RelinkCfg(thres=0.4), None], ids=["relink", "gta_link_connect"])
+NEEDS_TORCH = pytest.mark.skipif(importlib.util.find_spec("torch") is None,
+                                 reason="GTA-Link's connect step imports torch (CI runs torch-free)")
+
+
+@pytest.mark.parametrize("relink", [RelinkCfg(thres=0.4), pytest.param(None, marks=NEEDS_TORCH)],
+                         ids=["relink", "gta_link_connect"])
 def test_each_output_track_gets_the_embeddings_of_its_own_boxes(relink):
     state = swapped_state()
     feats = defaultdict(list)
