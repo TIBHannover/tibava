@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 # the defaults; the backend serializer holds the same values
 DEFAULTS = {
     "clustering_method": "KMEANS",
-    "K": 3,
+    "K": 2,
     "num_teams": 2,
     "min_cluster_size": 3,
     "cluster_selection_epsilon": 0.5,
@@ -234,6 +234,17 @@ class TeamClusterer:
             agg = np.median(np.stack(feats, axis=0), axis=0).astype(np.float32)
             agg /= np.linalg.norm(agg) + 1e-12
             out[tid] = agg
+        return out
+
+    def stored_track_features(self, stored: Dict[str, Any], track_ids: List[int]) -> Dict[int, np.ndarray]:
+        """``track_features`` from the tracker's exported embeddings (``BboxesData.load_track_embeddings``)."""
+        row = {int(t): i for i, t in enumerate(stored["ids"])}
+        out = {}
+        for tid in track_ids:
+            i = row.get(int(tid))
+            if i is None or int(stored["counts"][i]) < self.min_samples_per_track:
+                continue
+            out[int(tid)] = np.asarray(stored["features"][i], dtype=np.float32).reshape(-1)
         return out
 
     def cluster_features(self, features: np.ndarray) -> np.ndarray:

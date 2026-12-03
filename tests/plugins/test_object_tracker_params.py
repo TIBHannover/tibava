@@ -219,6 +219,17 @@ def test_ui_player_run_gets_the_kalman_ball_tracker_and_no_ball_detector():
     assert data["camera_motion_params"] == default_camera_motion_params
 
 
+@pytest.mark.parametrize("ball_detector", ["", "yolox_sn_ball"])
+def test_ui_player_run_with_the_ball_detector_field(ball_detector):
+    """The UI's ball detector field: "" is none, yolox_sn_ball gets its sliced preset."""
+    data = validate({"fps": 30, "detector": "yolox_sn_player_sahi", "tracker": "deep_eiou",
+                     "detector_params": {"classes": [0]}, "ball_detector": ball_detector})
+    if ball_detector:
+        assert data["ball_detector"] == "yolox_sn_ball" and data["ball_detector_params"]["sahi"]["enabled"]
+    else:
+        assert data["ball_detector"] is None and data["ball_detector_params"] == {}
+
+
 def test_ui_ball_run_without_a_player_tracker():
     """The frontend's ball-only run: no player tracker parameters, the ball still tracked."""
     data = validate({"fps": 10, "detector": "yolo11", "detector_params": {"classes": [32]}})

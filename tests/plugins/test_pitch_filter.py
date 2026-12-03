@@ -8,6 +8,8 @@ team 0 = ball, 1 = bystander, 2 = referee, 3 = a team.
 """
 import json
 
+import numpy as np
+
 import pytest
 
 from backend.models import Calibration, CalibrationAssets, PluginRun, PluginRunResult
@@ -117,12 +119,13 @@ def video(db):
     return make_video(make_user("owner"), name="v", field_length=PITCH[0], field_width=PITCH[1])
 
 
-def tracker_run(video):
+def tracker_run(video, track_embeddings=None):
     """A finished object_tracker run whose result holds ``tracklets()``."""
     run = make_run(video, type="object_tracker", status=PluginRun.STATUS_DONE)
     with DataManager("/predictions/").create_data("BboxesData") as data:
         data.bboxes = json.dumps(tracklets())
         data.meta_data = json.dumps({"video": {"fps": 25.0, "h": 1080, "w": 1920}})
+        data.track_embeddings = track_embeddings
     PluginRunResult.objects.create(plugin_run=run, data_id=data.id, name="bboxes", type=PluginRunResult.TYPE_BBOXES)
     return run
 
@@ -159,3 +162,16 @@ def test_task_fails_with_a_reason_for_a_calibration_that_was_never_computed(vide
                                                  "calibration_id": calibration(video, computed=False).id.hex})
     assert run.status == PluginRun.STATUS_ERROR
     assert run.failure_reason["type"] == "calibration_not_computed"
+
+
+def test_task_keeps_the_trackers_exported_embeddings(video):
+    """The track ids stay, so team_clustering can still use the embeddings on the filtered result."""
+    emb = {"model_name": "osnet_ain_x1_0", "ids": [ON_PITCH, BEYOND_TOUCH_LINE], "features": np.eye(2, 8),
+           "counts": [5, 5]}
+    tracker = tracker_run(video, emb)
+    run = run_plugin_now(video, "pitch_filter",
+                         {"object_tracker_id": tracker.id.hex, "calibration_id": calibration(video).id.hex})
+    result = PluginRunResult.objects.get(plugin_run=run, type=PluginRunResult.TYPE_BBOXES)
+    with DataManager("/predictions/").load(result.data_id) as data:
+        kept = data.load_track_embeddings()
+    assert kept["ids"].tolist() == emb["ids"] and np.array_equal(kept["features"], np.eye(2, 8))

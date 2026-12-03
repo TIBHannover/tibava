@@ -50,6 +50,7 @@ class GTALink:
         model_path = cfg.pop('model_path')
         model_name = cfg.pop('model_name', 'osnet_ain_x1_0')
         amp = cfg.pop('amp', False)
+        self.model_name = model_name
         self.cut, self.relink = self._parse_cut_relink(cfg.pop('cut', None), cfg.pop('relink', None),
                                                        cfg.get('merge_dist_thres', self.DEFAULTS['merge_dist_thres']))
         self._n_pieces = 0
@@ -76,6 +77,11 @@ class GTALink:
 
     def reset(self):
         self.features = {}  # (frame, track_id) -> L2-normalised embedding
+        self.output_features = {}  # output track id -> embeddings of its boxes, after refine
+
+    def embeddings(self) -> Optional[Tuple[str, Dict[int, List[np.ndarray]]]]:
+        """(model name, {output track id: embeddings of its boxes}) after refine, else None."""
+        return (self.model_name, self.output_features) if self.output_features else None
 
     def observe(self, frame_idx: int, track_results: Dict[str, Any], frame_rgb: np.ndarray):
         from .appearance import to_xyxy
@@ -117,15 +123,19 @@ class GTALink:
             tracklets = rt.split_tracklets(tracklets, eps=c.eps, max_k=c.max_k,
                                            min_samples=c.min_samples, len_thres=c.min_len)
         n_split = len(tracklets)
-        out = self.connect(tracklets, len(state), max_x_range, max_y_range)
+        feats = defaultdict(list)
+        out = self.connect(tracklets, len(state), max_x_range, max_y_range, feats)
         logger.info("[gta_link] tracklets: %d in, %d after split, %s%d after %s.", n_in, n_split,
                     f"{self._n_pieces} after the crossing cut, " if self.cut else "", len(out),
                     "re-linking" if self.relink else "connect")
+        self.output_features, self.features = dict(feats), {}
         return _frames_from_tracks(out, len(state))
 
-    def connect(self, tracklets: Dict[int, Any], num_frames: int, max_x_range, max_y_range) -> Dict[int, List]:
-        """The split tracklets -> {track id (from 1): [(frame, tlwh), ...]}: 
-        the optional crossing cut, then GTA-Link's connect step or the re-linker."""
+    def connect(self, tracklets: Dict[int, Any], num_frames: int, max_x_range, max_y_range,
+                feats: Optional[Dict[int, List]] = None) -> Dict[int, List]:
+        """The split tracklets -> {track id (from 1): [(frame, tlwh), ...]}:
+        the optional crossing cut, then GTA-Link's connect step or the re-linker; ``feats`` receives the output
+        boxes' embeddings per track id."""
         from gta_link import refine_tracklets as rt
         from .crossings import build_pieces, cut
         from .relink import relink
@@ -136,10 +146,18 @@ class GTALink:
             pieces, self._n_pieces = cut(src, **self.cut)
             tracklets = build_pieces(src, pieces, feat)
         if self.relink:
-            return relink(tracklets, self.relink)
+            out, members = relink(tracklets, self.relink, members=True)
+            if feats is not None:
+                for gid, pieces in members.items():
+                    for p in pieces:
+                        feats[gid].extend(tracklets[p].features)
+            return out
         merged = rt.merge_tracklets(tracklets, {}, rt.get_distance_matrix(tracklets), seq_name='sportvid',
                                     max_x_range=max_x_range, max_y_range=max_y_range,
                                     merge_dist_thres=self.cfg.merge_dist_thres)
+        if feats is not None:
+            for i, tid in enumerate(sorted(merged)):
+                feats[i + 1].extend(merged[tid].features)
         return {i + 1: list(zip(merged[tid].times, merged[tid].bboxes)) for i, tid in enumerate(sorted(merged))}
 
 

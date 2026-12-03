@@ -64,10 +64,24 @@ const BALL_TARGET_DETECTORS = [
   "yolo11_l",
   "rfdetr",
 ];
+// a second detector for the ball in player runs (backend BALL_DETECTOR_CHOICES); "" = none
+export function ballDetectorField(t) {
+  return {
+    field: "select_options",
+    name: "ball_detector",
+    value: "",
+    items: [
+      { title: t("modal.plugin.object_tracker.ball_detector_none"), value: "" },
+      { title: "YOLOX-L SoccerNet (Ball, slow)", value: "yolox_sn_ball" },
+    ],
+    text: t("modal.plugin.object_tracker.ball_detector"),
+    hint: t("modal.plugin.object_tracker.ball_detector_hint"),
+  };
+}
 // detector a ball run falls back to when the selected one has no ball class
 const BALL_TARGET_FALLBACK_DETECTOR = "yolo11";
-// backend DEFAULT_DETECTOR
-export const DEFAULT_PLAYER_DETECTOR = "yolox_sportsmot";
+// UI default: the best player detector on fixed side cameras (backend DEFAULT_DETECTOR, for API clients, stays yolox_sportsmot)
+export const DEFAULT_PLAYER_DETECTOR = "yolox_sn_player_sahi";
 const PLAYER_TARGET_FALLBACK_DETECTOR = DEFAULT_PLAYER_DETECTOR;
 export const PLAYER_OBJECT_TRACKER_DETECTOR_ITEMS = PLAYER_TARGET_DETECTORS.map(
   (d) => OBJECT_TRACKER_DETECTOR_ITEMS[d]
@@ -324,17 +338,22 @@ export function watchObjectTrackerSelection(parameters, optionalParameters) {
   const { t } = useI18n();
   const find = (list, name) => list.value.find((p) => p.name === name);
   // Below the Kalman ball tracker's min_fps the backend silently skips ball tracking and
-  // writes the raw ball candidates instead -- warn right under the fps slider. Only for
-  // ball runs: player runs detect no ball class, so the ball tracker has nothing to do.
+  // writes the raw ball candidates instead -- warn right under the fps slider, for ball runs
+  // and player runs with a ball detector.
   watch(
-    () => [find(parameters, "tracking_target")?.value, find(parameters, "fps")?.value],
-    ([target, fps]) => {
+    () => [
+      find(parameters, "tracking_target")?.value,
+      find(parameters, "fps")?.value,
+      find(parameters, "ball_detector")?.value,
+    ],
+    ([target, fps, ballDetector]) => {
       const param = find(parameters, "fps");
       if (!param) return;
       // the parameter lists can arrive after setup (ModalPlugin's computed), so the slider's
       // own hint is remembered on the parameter itself the first time it is seen
       if (!("defaultHint" in param)) param.defaultHint = param.hint;
-      const lowFps = target === "ball" && Number(fps) < BALL_TRACKER_MIN_FPS;
+      const tracksBall = target === "ball" || !!ballDetector;
+      const lowFps = tracksBall && Number(fps) < BALL_TRACKER_MIN_FPS;
       param.hint = lowFps
         ? t("modal.plugin.object_tracker.ball_tracker_low_fps_hint", { min: BALL_TRACKER_MIN_FPS })
         : param.defaultHint;
@@ -379,6 +398,8 @@ export function watchObjectTrackerSelection(parameters, optionalParameters) {
       }
       const trackerParam = find(parameters, "tracker");
       if (trackerParam) trackerParam.hidden = isBall;
+      const ballDetectorParam = find(parameters, "ball_detector");
+      if (ballDetectorParam) ballDetectorParam.hidden = isBall;
     },
     { immediate: true }
   );
@@ -420,10 +441,11 @@ export function objectTrackerParams() {
     {
       field: "select_options",
       name: "tracker",
-      value: "bytetrack",
+      value: "deep_eiou",
       items: OBJECT_TRACKER_TRACKER_ITEMS,
       text: t("modal.plugin.object_tracker.tracker"),
     },
+    ballDetectorField(t),
     {
       field: "slider",
       min: 1,
@@ -610,7 +632,7 @@ export function objectTrackerParams() {
 
   watchObjectTrackerSelection(parameters, optionalParameters);
 
-  hideInSimpleMode(parameters, ["fps", "detector", "tracker"]);
+  hideInSimpleMode(parameters, ["fps", "detector", "tracker", "ball_detector"]);
 
   return { parameters, optionalParameters };
 }
@@ -668,7 +690,7 @@ export function teamClusteringParams() {
       field: "slider",
       min: 5,
       max: 100,
-      value: 20,
+      value: 15,
       step: 1,
       name: "max_samples_per_track",
       text: t("modal.plugin.team_clustering.max_samples_per_track"),
@@ -729,7 +751,7 @@ export function teamClusteringParams() {
     },
     {
       field: "checkbox",
-      value: true,
+      value: false,
       name: "use_pca",
       text: t("modal.plugin.team_clustering.use_pca"),
     },
@@ -768,7 +790,7 @@ export function teamClusteringParams() {
       field: "slider",
       min: 1,
       max: 100,
-      value: 20,
+      value: 10,
       step: 1,
       name: "n_init",
       text: t("modal.plugin.team_clustering.n_init"),

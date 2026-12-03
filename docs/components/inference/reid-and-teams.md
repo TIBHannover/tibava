@@ -42,10 +42,11 @@ Output: `mapping = {frame_time_ms: {track_id: global_id}}` (the frontend's `merg
 `team_clustering.py`, class `TeamClustering` (plugin), and `team/clustering.py` (features and clustering): a team per player track.
 
 1. The player tracks from the tracklets: entity id 0 (ball, untracked detections) and the ball rows are left out; the referee tracks too with `keep_referees` (they keep `object_tracker`'s class-based team); and the bystander tracks with `skip_bystanders` (`pitch_filter` marks the tracks off the pitch so).
-2. Up to `max_samples_per_track` boxes per track, evenly spaced over the track, chosen from the geometry alone (boxes below `min_box_w` × `min_box_h` px or outside the frame do not crop).
-3. One decoding pass up to the last sampled frame: the sampled boxes are cropped (`roi_align`, as in `osnet_reid`), and get their colour feature and / or OSNet-AIN embedding (`hsv_only` / `embedding_only`).
-4. Median feature per track, KMeans (or HDBSCAN) over the tracks into `K` clusters. The `num_teams` most populous clusters become the teams 0..num_teams-1 (ordered by size); the other clusters (goalkeepers, referees, outliers) and HDBSCAN noise become -1.
+2. With `embedding_only` and `embedding_source: tracker` (default), the per-track embeddings the tracker exported with the tracklets (`BboxesData.load_track_embeddings`, see [tracking.md](tracking.md#tracker-interface)) are used: every box, no decoding; tracks with fewer than `min_samples_per_track` boxes get none. Steps 3–4's crops only run without them (`embedding_source: crops`, colour features, or tracklets without exported embeddings: no GTA-Link, or edited in the bbox editor).
+3. Up to `max_samples_per_track` boxes per track, evenly spaced over the track, chosen from the geometry alone (boxes below `min_box_w` × `min_box_h` px or outside the frame do not crop).
+4. One decoding pass up to the last sampled frame: the sampled boxes are cropped (`roi_align`, as in `osnet_reid`), and get their colour feature and / or OSNet-AIN embedding (`hsv_only` / `embedding_only`).
+5. Median feature per track, KMeans (or HDBSCAN) over the tracks into `K` clusters. The `num_teams` most populous clusters become the teams 0..num_teams-1 (ordered by size); the other clusters (goalkeepers, referees, outliers) and HDBSCAN noise become -1.
 
 The plugin picks the samples from the box geometry, crops them and computes the embeddings; `team/clustering.py` holds the features and the clustering.
 
-Output `teams_data`: `{frame_time_ms: {track_id: label}}` for every frame of a clustered track, with label 0..num_teams-1 for a team (largest first) and -1 for no team (another cluster, or too few crops). The frontend merge writes `label + 3` (`TeamId.TEAM_LEFT` + label) and `TeamId.BYSTANDER` for -1 into the tracklets.
+Output `teams_data`: `{frame_time_ms: {track_id: label}}` for every frame of a clustered track, with label 0..num_teams-1 for a team (largest first) and -1 for no team (another cluster, or too few crops or boxes). The frontend merge writes `label + 3` (`TeamId.TEAM_LEFT` + label) and `TeamId.BYSTANDER` for -1 into the tracklets.

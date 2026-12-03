@@ -29,7 +29,8 @@ Example settings for `[track_thresh, track_buffer, match_thresh]`:
 - Offline refinements (`inference_ray` `plugins/tracker/refine.py`) are available to every tracker. The ReID model files are fixed presets (`reid_models.py`; weights are unpickled when loaded, so a client must never choose the file): `tracker_params.reid_preset` picks one for Deep-EIoU and GTA-Link.
 - Ball detector: another instance of a detector preset (same model files), with its own parameters, only for detectors whose preset model has a ball class. The low confidence floor (0.10) is deliberate: the ball tracker gates weak candidates itself (`min_conf` / `init_conf`).
 - Kalman ball tracker: the plugin holds the defaults of all its parameters (`ball_tracker.DEFAULTS`); a request may override a few, which every run records. Frame-based values are given at 30 fps and scaled to the decoding rate by the plugin.
-- `deep_eiou` and the ball detector are API-only for now: the frontend does not send them.
+- `export_embeddings` (both trackers, default on): store one embedding per track with the tracklets for `team_clustering`; without GTA-Link a tracker exports none.
+- UI defaults: `yolox_sn_player_sahi` with `deep_eiou` at the video's frame rate (the API defaults stay `yolox_sportsmot`, no tracker, 10 fps). Player runs can add `yolox_sn_ball` as ball detector (default none).
 
 ### Open TODOs
 
@@ -41,6 +42,6 @@ The embedding is a preset (`reid_models.py`, `reid_preset`). Older clients name 
 
 ## `team_clustering`
 
-Defaults: KMeans into K=3 clusters of the OSNet-AIN embeddings alone; the two largest are the teams and the tracks of the third get no team. The frontend sends its own values for most of these (`usePluginParams.js`), but not `hsv_only` / `embedding_only`.
+Defaults: KMeans into K=2 clusters of the embeddings alone (`embedding_source: tracker`: the tracker's exported ones when the run has them, else OSNet-AIN crops). The frontend sends its own values for most of these (`usePluginParams.js`), but not `hsv_only` / `embedding_only` / `embedding_source`.
 
 Bystander tracks (`pitch_filter` marks the tracks off the pitch so) are neither clustered nor written to the mapping, so they stay bystanders. A tracker run that a team result was merged into carries bystanders from that result too (its tracks without a team).

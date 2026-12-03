@@ -7,9 +7,12 @@ CLUSTERING_ALGORITHM_CHOICE = ["KMEANS", "HDBSCAN"]
 HDBSCAN_METRIC_CHOICE = ["euclidean", "cosine"]
 
 
-# Defaults: KMeans into K=3 clusters of the OSNet-AIN embeddings alone; the two largest are the teams and the
-# tracks of the third get no team.
-# The frontend sends its own values for most of these (usePluginParams.js), but not hsv_only / embedding_only.
+EMBEDDING_SOURCE_CHOICES = ["tracker", "crops"]
+
+
+# Defaults: KMeans into K=2 clusters of the embeddings alone, the tracker's exported ones if the run has them.
+# The frontend sends its own values for most of these (usePluginParams.js), but not hsv_only / embedding_only /
+# embedding_source.
 @PluginManager.export_serializer("team_clustering")
 class TeamClusteringSeriaizer(serializers.Serializer):
     object_tracker_id = serializers.UUIDField(
@@ -25,7 +28,7 @@ class TeamClusteringSeriaizer(serializers.Serializer):
 
     K = serializers.IntegerField(
         required=False,
-        default=3,
+        default=2,
         min_value=2,
         max_value=16
     )
@@ -66,6 +69,12 @@ class TeamClusteringSeriaizer(serializers.Serializer):
     embedding_only = serializers.BooleanField(
         required=False,
         default=True
+    )
+    # embedding_only: the tracker's exported embeddings (else crops), or always crops
+    embedding_source = serializers.ChoiceField(
+        choices=EMBEDDING_SOURCE_CHOICES,
+        required=False,
+        default="tracker"
     )
     # the embedding (reid_models.py); its model file is fixed per preset
     reid_preset = serializers.ChoiceField(
@@ -248,7 +257,7 @@ class TeamClusteringSeriaizer(serializers.Serializer):
     )
 
     def validate(self, attrs):
-        if attrs.get("clustering_algo", "KMEANS") == "KMEANS" and attrs.get("num_teams", 2) > attrs.get("K", 3):
+        if attrs.get("clustering_algo", "KMEANS") == "KMEANS" and attrs.get("num_teams", 2) > attrs.get("K", 2):
             raise serializers.ValidationError({"num_teams": "num_teams must not exceed K."})
         # the embedding model is a fixed preset: a client never chooses a model file
         preset = attrs.get("reid_preset", DEFAULT_REID_PRESET)
