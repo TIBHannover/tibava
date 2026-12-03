@@ -73,36 +73,14 @@ Preprocessing as Deep-EIoU's SportsMOT embeddings and GTA-Link's `generate_track
 
 `tracker/refine.py`: offline refinement of a finished player-track state (`Tracker.finalize`). Both steps work on top of any player tracker and are configured in its parameters (`gta_link` / `interpolation`, each with `enabled`).
 
-- `GTALink`: GTA-Link (Sun et al., ACCV-W 2024, MIT, vendored in `third_party/gta_link`) splits tracklets whose appearance clusters into several identities and connects tracklets of the same identity. Optionally it cuts the split tracklets at crossings ([Crossing cuts](#crossing-cuts), `gta_link.cut`) and connects the pieces with the constrained re-linker ([Re-linking](#re-linking), `gta_link.relink`) instead of GTA-Link's connect step.
+- `GTALink`: GTA-Link (Sun et al., ACCV-W 2024, MIT, vendored in `third_party/gta_link`) splits tracklets whose appearance clusters into several identities and connects tracklets of the same identity. Optionally it cuts the split tracklets and re-links the pieces instead of running GTA-Link's connect step ([Crossing cuts and re-linking](#crossing-cuts-and-re-linking)).
 - `Interpolation`: linear interpolation of short gaps, re-implementing the behaviour of Deep-EIoU's `tools/sport_interpolation.py` (that repository has no license, so none of its code is used).
 
 `GTALink` embeds every output box while its frame is in memory (`observe`), then splits and connects the tracklets over the whole clip (`refine`), as GTA-Link's `generate_tracklets.py` + `refine_tracklets.py`. Differences from upstream: the boxes come from the tracker state instead of a MOT file; output IDs are renumbered 1..N in sorted order and every score is 1 (upstream's `save_results`). The connect step (or the re-linker) always runs: upstream's `use_connect` switch is not offered. `spatial_factor` applies to GTA-Link's connect step only.
 
-## Crossing cuts
+## Crossing cuts and re-linking
 
-`tracker/crossings.py`: cut player tracklets at crossings, the optional step between GTA-Link's split and connect (`refine.GTALink`, `gta_link.cut`).
-
-Where two players cross, a tracklet can continue on the other player; GTA-Link's split only catches the swaps it sees in the appearance clusters. Two geometric rules cut every tracklet into pieces, which the connect step then joins again by appearance:
-
-- *Overlap* (`iou`, `min_frames`): every overlap episode (IoU > `iou` with any other box in the frame) lasting at least `min_frames` frames ends the tracklet's piece at its start.
-- *Neighbour change* (`near_iou`, off with `None`): the detector's NMS often drops one of two crossing players, so a crossing shows as a box vanishing next to the track instead of a long overlap. A tracklet is cut at frame f when a box that overlapped it (IoU > `near_iou`) in frame f-1 is gone in f, or when a box that was absent in f-1 overlaps it in f (a player re-emerging, or a new track). Both the tracklet and the re-emerging one are cut. The other box must stay absent for at least `min_absent` frames (after f-1, resp. before f), so a single dropped detection between two separated players does not count.
-
-## Re-linking
-
-`tracker/relink.py`: constrained re-linking of the pieces of a crossing cut, in place of GTA-Link's connect step (`refine.GTALink`, `gta_link.relink`).
-
-GTA-Link's connect step (`gta_link.refine_tracklets.merge_tracklets`) is a greedy agglomerative clustering: the closest pair of tracklet groups by mean cosine distance merges first, as long as it is below a threshold and the two never share a frame. Its spatial check compares exit and entry points with the *whole image range* of all boxes (`spatial_factor` 1), so in practice it never rejects a pair.
-
-`relink` keeps that clustering and adds:
-
-- `team`: a cannot-link rule. Each piece's team is a K=2 KMeans on the pieces' mean embeddings; a group's team is the length-weighted vote of its pieces, and groups whose votes disagree confidently (margin >= `team_margin`) never merge.
-- `reassign`: the greedy merge leaves mixed leftover groups (pieces of several players chained together) that share frames with every player's main group, so the no-overlap rule keeps their pieces out of it. The groups of at least `anchor_min_frames` frames stay as anchors, the others are dissolved, and each of their pieces joins the closest anchor it may join (`_reassign`).
-
-With both off, `relink` gives exactly GTA-Link's connect step (whose spatial check never rejects at `spatial_factor` >= 1, and is not reproduced).
-
-**Merge order and memory (`_agglomerate`, `_Candidates`).** An infeasible pair is out until one of the two groups changes, as in GTA-Link. Pushing every pair below the threshold on one heap, as GTA-Link does, takes memory and time quadratic in the number of groups (teammates' embeddings are close, so most pairs are below it: tens of millions of pairs for a 90-minute match). Here the heap holds one entry per group, the closest of its `_Candidates`; the merge order and result are the same, because the pairs come off in the same (distance, lower index, higher index) order and every distance comes from the same full-matrix product.
-
-`_Candidates` holds the pairs of one group `i` (built at merge step `created`), sorted by (distance, partner), as a buffer of the next `size` entries refilled from a fresh distance row when it runs out. A pair is valid while its partner is alive and unchanged since `created` (`changed[j] <= created`); the group's own candidates are void once it changes, as its distances do. The initial candidates of group i are the pairs (i, j > i), the candidates after a merge every other group, as GTA-Link pushes them.
+`tracker/crossings.py` and `tracker/relink.py`: optional steps of `refine.GTALink` between GTA-Link's split and connect. `gta_link.cut` cuts the split tracklets into pieces, and `gta_link.relink` connects the pieces in place of GTA-Link's connect step. Both are on in the Deep-EIoU preset. Their parameters and defaults are in `backend/serializers/object_tracker.py` (`default_gta_link_params`, `GTALinkCutParamsSerializer`, `GTALinkRelinkParamsSerializer`); the tests are in `tests/plugins/test_crossing_relink.py`.
 
 ## Camera motion
 
