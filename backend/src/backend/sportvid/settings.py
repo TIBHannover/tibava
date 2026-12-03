@@ -253,7 +253,6 @@ IMAGE_RESOLUTIONS = [{"min_dim": 200, "suffix": "_m"}, {"min_dim": 1080, "suffix
 # ]
 # DATA_UPLOAD_MAX_MEMORY_SIZE = 5242880  # 5MB threshold
 
-import json
 
 config_lut = {
     "secret_key": "SECRET_KEY",
@@ -269,8 +268,6 @@ config_lut = {
     "upload_root": "UPLOAD_ROOT",
     "upload_url": "UPLOAD_URL",
     "media_url": "MEDIA_URL",
-    "upload_url": "UPLOAD_URL",
-    "data_cache_root": "DATA_CACHE_ROOT",
     "data_path": "DATA_PATH",
     "indexer_path": "INDEXER_PATH",
     "thumbnail_url": "THUMBNAIL_URL",

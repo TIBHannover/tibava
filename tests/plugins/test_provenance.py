@@ -47,11 +47,25 @@ def test_each_analyser_job_appends_the_ray_plugin_version(video, deployed_ray_pl
                               {"ray_plugin": "calibration_lens_solve", "version": "0.3"}]
 
 
-def test_failed_analyser_job_records_nothing(video):
-    """Only jobs that delivered results produced something to trace."""
+def test_the_model_files_a_job_used_are_recorded_by_content(video, deployed_ray_plugins):
+    """A checkpoint replaced under the same name shows in the provenance; a file the analyser could not read is null."""
     from backend.utils.task import Task
 
+    run = make_run(video, type="object_tracker", status=PluginRun.STATUS_RUNNING)
+    deployed_ray_plugins.update({"object_tracker": "0.5"})
+    result = types.SimpleNamespace(outputs=[], model_sha256={"/models/yolox/b.pth": "", "/models/yolox/a.pth": "ab12"})
+    Task().run_analyser(analyser_client(run, result), "object_tracker")
+    run.refresh_from_db()
+    assert run.provenance == [{"ray_plugin": "object_tracker", "version": "0.5",
+                               "models": {"/models/yolox/a.pth": "ab12", "/models/yolox/b.pth": None}}]
+
+
+def test_failed_analyser_job_records_nothing(video):
+    """Only jobs that delivered results produced something to trace."""
+    from backend.utils.task import Task, TaskFailure
+
     run = make_run(video, type="calibration_static_dlt", status=PluginRun.STATUS_RUNNING)
-    assert Task().run_analyser(analyser_client(run, None), "calibration_static_dlt") is None
+    with pytest.raises(TaskFailure):
+        Task().run_analyser(analyser_client(run, None), "calibration_static_dlt")
     run.refresh_from_db()
     assert run.provenance is None

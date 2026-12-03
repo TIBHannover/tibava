@@ -1,0 +1,94 @@
+{
+  "aggregate_list_scalar_per_time": {
+    "version": "0.1",
+    "logic": "2d5a35f8d02f7f2bb48111bad526d06a4622558b0e91b8d72045fa26daa3b2aa"
+  },
+  "aggregate_scalar": {
+    "version": "0.1",
+    "logic": "05453e9e508952391ddf5ae13aed0b3cf57b04f1ff38ce73bad4c7753d3c44a9"
+  },
+  "aggregate_scalar_per_time": {
+    "version": "0.1",
+    "logic": "2d5a35f8d02f7f2bb48111bad526d06a4622558b0e91b8d72045fa26daa3b2aa"
+  },
+  "calibration_lens_solve": {
+    "version": "0.2",
+    "logic": "a82300100f90fa535afaf4ead97785342dda6ad01205bdaa02ee14e6a3a9bae0"
+  },
+  "calibration_static_dlt": {
+    "version": "0.1",
+    "logic": "e85cc21a134d7c555bbc9290058349b9755cfd3e08de3e223418a5c6e4ed0efc"
+  },
+  "camera_motion_classifier": {
+    "version": "0.1",
+    "logic": "7352d5786b75c402668072b5b32f861438e3098fcd70e0c282d58b9205ab1b2e"
+  },
+  "cluster_size_filter": {
+    "version": "0.1.2",
+    "logic": "3596727c7ebe0b37b7e2ab1c7634c82df4a38097057b2231b0b48aa61461701f"
+  },
+  "clustering": {
+    "version": "0.1.2",
+    "logic": "914cfea2e9a8ee5a6e07317417f3dc1d81a2fc77e995c57e379179cf09a265e5"
+  },
+  "cosine_similarity": {
+    "version": "0.1",
+    "logic": "58e360a2a3721ba3dcca8dbdcac004962bbcdbf28fad16aed0eb342f4dafd092"
+  },
+  "dbscanclustering": {
+    "version": "0.1.2",
+    "logic": "cb1fdfe3ce4796ae716d802600f0a516eb6a59b26ef6be5b6b2a26da7dd1bc95"
+  },
+  "floodlight_convert": {
+    "version": "0.1",
+    "logic": "a8e019534bc7fe67a5c2071dbf4efcbf279312a3e2e6bd66a5e0e76a6e7e8cda"
+  },
+  "invert_scalar": {
+    "version": "0.1",
+    "logic": "fed86bef302b9c3de1274c11fe50c85dcd04848921d6bec346d77bf69d9303f7"
+  },
+  "kpi_computation": {
+    "version": "0.1",
+    "logic": "ef030b488e42ac8f94f7081a88cabcd2352246b5a251cb7fa2f4a2b495c38bd7"
+  },
+  "min_max_norm": {
+    "version": "0.1",
+    "logic": "6b0d8aec3b429a167fb98e14eb98357f7cf2b522c97c3cfe5840cd65e19427aa"
+  },
+  "object_tracker": {
+    "version": "0.5",
+    "logic": "4c170b2e163044f291d5d2d1d0934d4d07cdc5e08fc2df2e6aa0f027dec21493"
+  },
+  "osnet_reid": {
+    "version": "0.4",
+    "logic": "6c79b4f1da5416495da41f11e73a856de73a3cffc82749e7c6ad4d5257af34d7"
+  },
+  "posdata_convert": {
+    "version": "0.1",
+    "logic": "a71a214538a5aedbe13bbaec50c0f5a05c4fd0b9a924a9a740e664dbab69c49a"
+  },
+  "scalar_threshold": {
+    "version": "0.1",
+    "logic": "3dead35374fc3832dfdc3e4becf0c2e1038f4d1422cbd1de08d71d09a4f6efe5"
+  },
+  "team_clustering": {
+    "version": "0.4",
+    "logic": "21acb4be8c58aca42699f6085031c42b4b16c209fea250fd4715506d9f582d64"
+  },
+  "thumbnail_generator": {
+    "version": "0.1",
+    "logic": "f007d890c4ccde946f581155f6bcb760985f697f4f1a72895d89191829e6ee34"
+  },
+  "timeline_video_sampler": {
+    "version": "0.5",
+    "logic": "e4cf14fcb619f654d815476eaa5e4988d82e905b8ce9c7c52d29dc98af901b92"
+  },
+  "video_to_audio": {
+    "version": "0.1",
+    "logic": "7bb2905bca7622d94e06e11a9c0111cc79bc29d4a6dd079679fcaa723e00abdc"
+  },
+  "video_to_video": {
+    "version": "0.1",
+    "logic": "69f74a673e44cdcabd716c170579fe812bfbe01f443746e16bd4b7b0c1d686f1"
+  }
+}

@@ -33,5 +33,8 @@ jobs:
                  | sort -u | sed 's/^/--no-install-package /' | tr '\n' ' ')
           uv sync --frozen --package backend --group dev $skip
 
+      - name: Lint (ruff, rules in pyproject.toml)
+        run: uv run --frozen --no-sync ruff check --output-format github
+
       - name: Run tests
         run: uv run --frozen --no-sync pytest -q

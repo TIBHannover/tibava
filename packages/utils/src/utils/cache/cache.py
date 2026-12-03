@@ -53,9 +53,13 @@ def flat_dict(data_dict, parse_json=False):
 
 
 def get_hash_for_plugin(
-    plugin: str, output: str, version: str = None, parameters: List = [], inputs: List = [], config: Dict = {}
+    plugin: str, output: str, version: str = None, parameters: List = [], inputs: List = [], config: Dict = {},
+    models: Dict = None,
 ):
-    plugin_call_dict = {
+    """The result-cache key of one plugin output. `models` ({path: sha256}, see
+    utils.model_paths.model_fingerprints) is part of the key only when not empty, so the keys
+    of plugins without model files stay what they were."""
+    keyed = {
         "plugin": plugin,
         "output": output,
         "parameters": parameters,
@@ -63,23 +67,6 @@ def get_hash_for_plugin(
         "config": config,
         "version": version,
     }
-    # logging.info(f"[HASH] {plugin_call_dict}")
-
-    # logging.info(f"[HASH] {flat_dict(plugin_call_dict)}")
-    plugin_hash = hashlib.sha256(
-        json.dumps(
-            flat_dict(
-                {
-                    "plugin": plugin,
-                    "output": output,
-                    "parameters": parameters,
-                    "inputs": inputs,
-                    "config": config,
-                    "version": version,
-                }
-            )
-        ).encode()
-    ).hexdigest()
-
-    # logging.info(f"[HASH] {plugin_hash}")
-    return plugin_hash
+    if models:
+        keyed["models"] = models
+    return hashlib.sha256(json.dumps(flat_dict(keyed)).encode()).hexdigest()

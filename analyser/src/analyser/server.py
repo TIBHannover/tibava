@@ -23,10 +23,11 @@ import grpc
 from interface import analyser_pb2
 from interface import analyser_pb2_grpc
 from inference_ray.plugin import AnalyserProgressCallback
-from inference_ray.plugin import AnalyserPluginManager
+from inference_ray.plugin import AnalyserPluginManager, PluginJobError
 from data import DataManager, Data
 from utils.cache import get_hash_for_plugin
 from utils.cache import CacheManager
+from utils.model_paths import model_fingerprints
 from utils.progress_channel import read_progress, clear_progress
 
 
@@ -41,93 +42,80 @@ class AnalyserCacheWrapper:
     def plugins(self):
         return self.plugin._plugins
 
-    def __call__(self, plugin, inputs, parameters, data_manager, callbacks, cancel_event=None, session=None, job_id=None):
-        cached = False
+    def __call__(self, plugin, inputs, parameters, data_manager, callbacks, cancel_event=None, session=None, job_id=None,
+                 models=None):
+        """The plugin's outputs {name: data id}, from the result cache if every output is cached.
+
+        `models` ({path: sha256} of the model files the parameters name) is part of the cache
+        key, so a checkpoint replaced under the same name is computed again. A run whose model
+        files could not be read ("" as sha256) neither reads nor writes the cache.
+
+        Raises PluginJobError (inference_ray.plugin) when the plugin cannot run or fails.
+        """
+        input_ids = [x.id for x in inputs.values()]
+        log_prefix = f"[Analyser] job {job_id} {plugin}:"
+        models = models or {}
+
+        plugin_info = None
         if self.cache:
             plugins = {x["plugin"]: x for x in self.plugin.plugin_status()}
+            plugin_info = plugins.get(plugin)
+            if plugin_info is None or not plugin_info.get("is_running"):
+                raise PluginJobError("plugin_not_deployed", f"no running Ray application for '{plugin}'")
+            unreadable = sorted(path for path, digest in models.items() if not digest)
+            if unreadable:
+                logging.warning("%s model files not readable here, result cache not used: %s", log_prefix, unreadable)
+                plugin_info = None
+            elif not plugin_info.get("provides") or "version" not in plugin_info:
+                plugin_info = None  # a Ray application the analyser has no plugin class for: not cached
+            else:
+                cached = self._cached_results(plugin, plugin_info, input_ids, parameters, data_manager, models)
+                if cached is not None:
+                    logging.info("%s all outputs from the result cache: %s", log_prefix, cached)
+                    return cached
 
-            run_id = uuid.uuid4().hex[:4]
-            if plugin not in plugins:
-                logging.error(
-                    f"[AnalyserCacheWrapper] {run_id} plugin: {plugin} not found"
-                )
-                return None
+        logging.info("%s running on inputs %s", log_prefix, input_ids)
+        logging.debug("%s parameters %s", log_prefix, parameters)
+        results = self.plugin(
+            plugin=plugin,
+            inputs=inputs,
+            data_manager=data_manager,
+            parameters=parameters,
+            callbacks=callbacks,
+            cancel_event=cancel_event,
+            session=session,
+            job_id=job_id,
+        )
+        logging.info("%s outputs %s", log_prefix, results)
 
-            plugin_to_run = plugins[plugin]
-            results = {}
-            logging.info(f"[AnalyserPluginManager] {run_id} Cache {plugin_to_run}")
-            logging.info(
-                f"[AnalyserPluginManager] {run_id} Cache {plugin_to_run['provides']}"
-            )
-            logging.info(
-                f"[AnalyserPluginManager] {run_id} Cache {plugin_to_run['requires']}"
-            )
-
-            print(inputs, flush=True)
-            cached = True
-            for output in plugin_to_run["provides"]:
-                result_hash = get_hash_for_plugin(
-                    plugin=plugin,
-                    output=output,
-                    inputs=[x.id for _, x in inputs.items()],
-                    parameters=parameters,
-                    version=plugin_to_run["version"],
-                    config={},  # plugin_to_run.config, TODO
-                )
-
-                logging.info(f"[AnalyserPluginManager] {run_id} Cache {result_hash}")
-                cached_data = self.cache.get(result_hash)
-                if cached_data is None or not data_manager.exists(cached_data.get("data_id")):
-                    # never cached, or its data was removed since: run the plugin again
-                    cached = False
-                    break
-
-                logging.info(
-                    f"[AnalyserPluginManager] {run_id} Cache get {result_hash} {cached_data}"
-                )
-                results[output] = cached_data.get("data_id")
-
-        if not cached:
-            logging.info(f"[AnalyserPluginManager] {run_id} plugin: {plugin_to_run}")
-            logging.info(
-                f"[AnalyserPluginManager] {run_id} data: {[{k:x.id} for k,x in inputs.items()]}"
-            )
-            logging.info(f"[AnalyserPluginManager] {run_id} parameters: {parameters}")
-            results = self.plugin(
-                plugin=plugin,
-                inputs=inputs,
-                data_manager=data_manager,
-                parameters=parameters,
-                callbacks=callbacks,
-                cancel_event=cancel_event,
-                session=session,
-                job_id=job_id,
-            )
-            logging.info(
-                f"[AnalyserPluginManager] {run_id} results: {[{k:x} for k,x in results.items()]}"
-            )
-
-        if self.cache:
-            for output, data in results.items():
-                data_id = data
-                logging.debug(f"#####DEBUG {data_id} {data} {isinstance(data, Data)}")
-
-                result_hash = get_hash_for_plugin(
-                    plugin=plugin,
-                    output=output,
-                    inputs=[x.id for _, x in inputs.items()],
-                    parameters=parameters,
-                    version=plugin_to_run["version"],
-                    config={},  # plugin_to_run.config, TODO
-                )
-                logging.info(
-                    f"[AnalyserPluginManager] Cache set {result_hash} {data_id}"
-                )
-
+        if plugin_info is not None:
+            for output, data_id in results.items():
                 self.cache.set(
-                    result_hash,
+                    self._cache_key(plugin, plugin_info, output, input_ids, parameters, models),
                     {"data_id": data_id, "time": time.time(), "type": "plugin_result"},
                 )
+        return results
+
+    @staticmethod
+    def _cache_key(plugin, plugin_info, output, input_ids, parameters, models):
+        return get_hash_for_plugin(
+            plugin=plugin,
+            output=output,
+            inputs=input_ids,
+            parameters=parameters,
+            version=plugin_info["version"],
+            config={},
+            models=models,
+        )
+
+    def _cached_results(self, plugin, plugin_info, input_ids, parameters, data_manager, models):
+        """Every output from the cache, or None if one was never cached or its data was removed since."""
+        results = {}
+        for output in plugin_info["provides"]:
+            cached = self.cache.get(self._cache_key(plugin, plugin_info, output, input_ids, parameters, models))
+            if cached is None or not data_manager.exists(cached.get("data_id")):
+                return None
+            results[output] = cached["data_id"]
         return results
 
 # TODO: Ensure session.close() actually interrupts in-flight requests quickly enough
@@ -135,6 +123,13 @@ class AnalyserCacheWrapper:
 # TODO: Implement periodic cleanup of cancel_events and sessions dicts to
 # prevent unbounded growth in long-running analyser processes.
 def run_plugin(args):
+    """Run one analyser job in a worker thread; returns {"outputs": [{"name", "id"}], "models": {path: sha256}}.
+
+    A failed job raises PluginJobError (or another exception); get_plugin_status() reports it
+    to the backend as ERROR with error_type and error_message.
+    """
+    plugin = (args.get("params") or {}).get("plugin")
+    job_id = args.get("id")
     try:
         plugin_manager = globals().get("plugin_manager")
         data_manager = globals().get("data_manager")
@@ -146,16 +141,16 @@ def run_plugin(args):
         shared["status"] = analyser_pb2.GetPluginStatusResponse.RUNNING
 
         if cancel_event is not None and cancel_event.is_set():
-            logging.info(f"[Analyser] {params.get('plugin')} aborted before it started")
-            return []
+            raise PluginJobError("cancelled", "aborted before it started")
 
         plugin_inputs = {}
         if "inputs" in params:
             for data_in in params.get("inputs"):
                 data = data_manager.load(data_in.get("id"))
                 if data is None:
-                    logging.error(f"Data not found {data_in.get('id')}")
-                    return []
+                    raise PluginJobError(
+                        "input_not_found", f"input {data_in.get('name')} ({data_in.get('id')}) not in the analyser's data"
+                    )
                 plugin_inputs[data_in.get("name")] = data
 
         plugin_parameters = {}
@@ -181,7 +176,7 @@ def run_plugin(args):
                     plugin_parameters[parameter.get("name")] = json.loads(
                         parameter.get("value")
                     )
-        
+
         callbacks = [AnalyserProgressCallback(shared)]
 
         # Before invoking the plugin_manager the worker creates a dedicated HTTP session.
@@ -192,6 +187,7 @@ def run_plugin(args):
         if session_holder is not None:
             session_holder["session"] = session
 
+        models = model_fingerprints(plugin_parameters)
         results = plugin_manager(
             plugin=params.get("plugin"),
             inputs=plugin_inputs,
@@ -201,29 +197,29 @@ def run_plugin(args):
             cancel_event=cancel_event,
             session=session,
             job_id=args.get("id"),
+            models=models,
         )
-        if results is None:
-            logging.error(f"[Analyser] {params.get('plugin')} without results")
-            return []
-
         result_map = []
         for key, id in results.items():
             # data_manager.save(data)
             result_map.append({"name": key, "id": id})
 
-        return result_map
-    except Exception as e:
-        # raise e
-        logging.error(f"[Analyser] {repr(e)}")
-        exc_type, exc_value, exc_traceback = sys.exc_info()
+        return {"outputs": result_map, "models": models}
+    except PluginJobError as e:
+        level = logging.INFO if e.type == "cancelled" else logging.ERROR
+        logging.log(level, "[Analyser] job %s %s failed: %s", job_id, plugin, e)
+        raise
+    except Exception:
+        logging.exception("[Analyser] job %s %s failed", job_id, plugin)
+        raise
 
-        traceback.print_exception(
-            exc_type,
-            exc_value,
-            exc_traceback,
-            limit=2,
-            file=sys.stdout,
-        )
+
+def _failed(response, error_type, error_message):
+    """`response` as the ERROR answer for a failed job."""
+    response.status = analyser_pb2.GetPluginStatusResponse.ERROR
+    response.error_type = error_type
+    response.error_message = error_message[:2000]
+    return response
 
 
 def init_plugins(config):
@@ -307,10 +303,10 @@ class Commune(analyser_pb2_grpc.AnalyserServicer):
             return analyser_pb2.UploadDataResponse(success=True, id=data_id, hash=hash)
 
         except Exception as e:
-            logging.error(f"[Analyser] {repr(e)}")
-            logging.error(traceback.format_exc())
+            # `data` is unset if the stream failed before it was stored
+            logging.exception("[Analyser] upload_data failed")
             context.set_code(grpc.StatusCode.DATA_LOSS)
-            context.set_details(f"Error transferring data with id {data.id}")
+            context.set_details(f"Error transferring data: {e!r}")
             return analyser_pb2.UploadDataResponse(success=False)
 
     def upload_file(self, request_iterator, context):
@@ -431,24 +427,21 @@ class Commune(analyser_pb2_grpc.AnalyserServicer):
                 return response
             clear_progress(request.id)
 
+            # run_plugin() logged a failure when it happened
             try:
                 results = job_data["future"].result()
-
-                if results is None:
-                    response.status = analyser_pb2.GetPluginStatusResponse.ERROR
-                    return response
-                for k in results:
-                    output = response.outputs.add()
-                    output.name = k["name"]
-                    output.id = k["id"]
-
+            except futures.CancelledError:
+                return _failed(response, "cancelled", "aborted before it started")
+            except PluginJobError as e:
+                return _failed(response, e.type, e.message)
             except Exception as e:
-                logging.error(f"[Analyser] {repr(e)}")
-                logging.error(traceback.format_exc())
-                logging.error(traceback.print_stack())
+                return _failed(response, "internal_error", f"{type(e).__name__}: {e}")
 
-                response.status = analyser_pb2.GetPluginStatusResponse.ERROR
-                return response
+            for k in results["outputs"]:
+                output = response.outputs.add()
+                output.name = k["name"]
+                output.id = k["id"]
+            response.model_sha256.update(results["models"])
 
             response.status = analyser_pb2.GetPluginStatusResponse.DONE
             return response

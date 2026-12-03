@@ -52,9 +52,9 @@ def test_ray_call_has_connect_and_read_timeouts(monkeypatch):
     class Session:
         def post(self, url, **kwargs):
             calls.update(kwargs)
-            return types.SimpleNamespace(json=lambda: {"out": "id"})
+            return types.SimpleNamespace(ok=True, status_code=200, text='{"out": "id"}', json=lambda: {"out": "id"})
 
-    monkeypatch.setattr(manager, "plugin_status", lambda: [{"plugin": "x", "route": "/x"}])
+    monkeypatch.setattr(manager, "plugin_status", lambda: [{"plugin": "x", "route": "/x", "is_running": True}])
     assert manager("x", inputs={}, data_manager=None, session=Session()) == {"out": "id"}
     assert calls["timeout"] == (ray_plugin.RAY_CONNECT_TIMEOUT, ray_plugin.PLUGIN_RUN_TIMEOUT)
 

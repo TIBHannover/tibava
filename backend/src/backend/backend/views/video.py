@@ -80,9 +80,8 @@ class VideoUpload(ApiView):
                     logger.error("VideoUpload::failed")
                     return JsonResponse(download_result, status=500)
 
-                path = Path(request.FILES["file"].name)
-                ext = "".join(path.suffixes)
-                
+                ext = download_result["ext"]  # the extension the file was stored under
+
                 sport = request.POST.get("sport", "")
                 default_length, default_width = SPORT_FIELD_DEFAULTS.get(sport, (105.0, 68.0))
 

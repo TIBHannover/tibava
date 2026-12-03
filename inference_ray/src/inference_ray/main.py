@@ -4,6 +4,7 @@ import logging
 from ray import serve
 from typing import Dict
 from ray.serve import Application
+from starlette.responses import JSONResponse
 
 from data import DataManager
 from inference_ray.plugin import (
@@ -31,8 +32,11 @@ class Deployment:
         callbacks = [ValkeyProgressCallback(job_id)] if job_id else None
 
         plugin_inputs = {}
-        for name, id in inputs.items():
+        for name, id in (inputs or {}).items():
             data = self.data_manager.load(id)
+            if data is None:
+                logging.error("[Deployment] job %s: input %s (%s) not found", job_id, name, id)
+                return error_response("input_not_found", f"input {name} ({id}) not found", status_code=404)
             plugin_inputs[name] = data
 
         # NOTE: Ray Deployment now uses asynchronous execution & a bounded executor to ensure plugins cooperate with cancel_event.
@@ -58,8 +62,17 @@ class Deployment:
         except asyncio.CancelledError:
             logging.info("[Deployment] plugin call cancelled (client disconnected)")
             raise
+        except Exception as e:
+            # Ray Serve would answer a plain-text 500; this one tells the analyser what happened.
+            logging.exception("[Deployment] job %s: plugin failed", job_id)
+            return error_response("plugin_failed", f"{type(e).__name__}: {e}")
 
         return {x: y.id for x, y in results.items()}
+
+
+def error_response(error_type: str, message: str, status_code: int = 500) -> JSONResponse:
+    """A failed call, as AnalyserPluginManager reads it: {"error": {"type", "message"}}."""
+    return JSONResponse({"error": {"type": error_type, "message": message[:2000]}}, status_code=status_code)
 
 
 def app_builder(args) -> Application:

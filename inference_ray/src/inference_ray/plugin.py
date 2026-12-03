@@ -8,12 +8,11 @@ import json
 import requests
 import uuid
 
-from utils import convert_name
 from utils.plugin import Plugin, Manager
 from data import Data, DataManager
 
 from packaging import version
-from typing import Union, Dict, Any
+from typing import Union
 
 # from inference_ray.callback import AnalyserPluginCallback
 
@@ -22,6 +21,21 @@ from typing import Union, Dict, Any
 PLUGIN_RUN_TIMEOUT = float(os.environ.get("PLUGIN_RUN_TIMEOUT", 12 * 3600))
 RAY_CONNECT_TIMEOUT = 10
 RAY_STATUS_TIMEOUT = 10
+
+
+class PluginJobError(Exception):
+    """Why an analyser job failed, reported to the backend as GetPluginStatusResponse.error_type
+    and error_message.
+
+    `type` is a snake_case cause: cancelled, input_not_found, plugin_not_deployed,
+    inference_unreachable, inference_timeout, plugin_failed or invalid_response. `message` is
+    for the logs and may hold internals (paths, exception texts).
+    """
+
+    def __init__(self, type: str, message: str):
+        super().__init__(f"{type}: {message}")
+        self.type = type
+        self.message = message
 
 
 def convert_name(name):
@@ -245,17 +259,19 @@ class AnalyserPluginManager(Manager):
         cancel_event=None,
         session=None,
         job_id=None,
-    ):
-        # check cancellation before work
+    ) -> Dict[str, str]:
+        """Run `plugin` on Ray Serve; returns its outputs {name: data id}.
+
+        Raises PluginJobError when the call does not end with outputs.
+        """
         if cancel_event is not None and cancel_event.is_set():
-            logging.info(f"[AnalyserPluginManager] '{plugin}' aborted before it started.")
-            return []
+            raise PluginJobError("cancelled", "aborted before it started")
 
         plugins = {x["plugin"]: x for x in self.plugin_status()}
 
-        if plugin not in plugins:
-            logging.error(f"[AnalyserPluginManager] Plugin '{plugin}' not found.")
-            return None
+        if plugin not in plugins or not plugins[plugin].get("is_running"):
+            # plugin_status() is also empty when Ray's status API does not answer
+            raise PluginJobError("plugin_not_deployed", f"no running Ray application for '{plugin}'")
 
         plugin_to_run = plugins[plugin]
 
@@ -279,18 +295,33 @@ class AnalyserPluginManager(Manager):
                 },
                 timeout=(RAY_CONNECT_TIMEOUT, PLUGIN_RUN_TIMEOUT),
             )
-        except Exception:
+        except Exception as e:
             if cancel_event is not None and cancel_event.is_set():
-                logging.info(f"[AnalyserPluginManager] '{plugin}' aborted while running.")
-            else:
-                logging.error("[AnalyserPluginMananger]: Can't start plugin on the ray server.")
-            return []
+                raise PluginJobError("cancelled", "aborted while running") from e
+            if isinstance(e, requests.Timeout):
+                raise PluginJobError("inference_timeout", f"no answer from Ray Serve: {e}") from e
+            raise PluginJobError("inference_unreachable", f"calling Ray Serve failed: {e!r}") from e
 
-        try:
-            data = results.json()
-        except:
-            logging.error(f"[AnalyserPluginMananger]: {results}")
-            logging.error("[AnalyserPluginMananger]: Can't decode response from ray server.")
-            return []
+        return read_plugin_response(results)
 
-        return data
+
+def read_plugin_response(response) -> Dict[str, str]:
+    """The outputs in a Ray deployment's answer, or the PluginJobError it reports.
+
+    A failed call carries {"error": {"type", "message"}} (inference_ray.main.error_response);
+    other failures, e.g. Ray Serve's own plain-text 500, become plugin_failed.
+    """
+    try:
+        data = response.json()
+    except ValueError:
+        data = None
+
+    if not response.ok:
+        error = data.get("error") if isinstance(data, dict) else None
+        if isinstance(error, dict) and error.get("type"):
+            raise PluginJobError(str(error["type"]), str(error.get("message", "")))
+        raise PluginJobError("plugin_failed", f"HTTP {response.status_code}: {response.text[:500]}")
+
+    if not isinstance(data, dict) or not all(isinstance(v, str) for v in data.values()):
+        raise PluginJobError("invalid_response", f"expected {{output: data id}}, got {response.text[:500]}")
+    return data
