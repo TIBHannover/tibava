@@ -9,6 +9,7 @@
     service_name: "{{ SERVICE_NAME | default('tibava_backend.service') }}"
     analyser_host: "{{ ANALYSER_HOST | default('localhost') }}"
     analyser_port: "{{ ANALYSER_PORT | default('54051') }}"
+    data_dir: "{{ DATA_DIR | default('/data') }}"
 
   tasks:
     - name: Run build and deployment tasks

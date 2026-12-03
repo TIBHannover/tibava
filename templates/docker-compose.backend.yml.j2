@@ -2,7 +2,7 @@ services:
   postgres:
     image: postgres:14.17
     volumes:
-      - ./data/db/:/var/lib/postgresql/data
+      - {{ data_dir }}/db/:/var/lib/postgresql/data
     environment:
       - POSTGRES_DB=tibava
       - POSTGRES_USER=postgres
@@ -40,16 +40,16 @@ services:
 
     volumes:
       - type: bind
-        source: ./data/media/
+        source: {{ data_dir }}/media/
         target: /media
       - type: bind
-        source: ./data/predictions
+        source: {{ data_dir }}/predictions
         target: /predictions
       - type: bind
-        source: ./data/backend_cache
+        source: {{ data_dir }}/backend_cache
         target: /cache
       - type: bind
-        source: ./data/tmp
+        source: {{ data_dir }}/tmp
         target: /tmp
 
     depends_on:
@@ -79,16 +79,16 @@ services:
 
     volumes:
       - type: bind
-        source: ./data/media/
+        source: {{ data_dir }}/media/
         target: /media
       - type: bind
-        source: ./data/predictions
+        source: {{ data_dir }}/predictions
         target: /predictions
       - type: bind
-        source: ./data/backend_cache
+        source: {{ data_dir }}/backend_cache
         target: /cache
       - type: bind
-        source: ./data/tmp
+        source: {{ data_dir }}/tmp
         target: /tmp
 
     working_dir: /app/
@@ -125,10 +125,10 @@ services:
         source: ./frontend/
         target: /app/frontend
       - type: bind
-        source: ./data/predictions/
+        source: {{ data_dir }}/predictions/
         target: /data/predictions/
       - type: bind
-        source: ./data/media/
+        source: {{ data_dir }}/media/
         target: /data/media
     working_dir: /app/frontend
     depends_on:

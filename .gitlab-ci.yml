@@ -16,6 +16,7 @@ deploy_backend:
     ANALYSER_HOST: gpu-l4-02.research.tib.eu
     ANALYSER_PORT: 54051
     BRANCH: release/latest
+    DATA_DIR: "/data/"
   before_script:
     - "which ssh-agent || ( apt-get update -y && apt-get install openssh-client -y )"
     - eval $(ssh-agent -s)
