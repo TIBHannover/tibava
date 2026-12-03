@@ -65,8 +65,6 @@ class DBScanClustering(
 
             result = db.labels_
 
-            # TODO remove noisy results with "cluster id=-1"
-
             # result format: list of cluster ids [1 2 1 3]
             clusters = []
             for x in np.unique(result):

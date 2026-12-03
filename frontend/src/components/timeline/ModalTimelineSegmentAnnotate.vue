@@ -430,8 +430,6 @@ export default {
         });
       }
 
-      // TODO
-
       this.isSubmitting = false;
       this.$emit("update:show", false);
     },

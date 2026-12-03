@@ -1,16 +1,4 @@
-"""Metric pitch models for the calibration templates.
-
-The frontend templates (``frontend/src/stores/calibration_asset.js``) give every keypoint a position
-relative to the playing area, drawn for one reference size (105 x 68 m for soccer). Markings of fixed
-size (penalty and goal areas, penalty mark, circles) only sit at those relative positions on a pitch of
-exactly that size. Here every keypoint is computed in metres from its name, for the actual pitch size.
-
-Frame: metres, origin at the template's relative (0, 0) corner, x along the length (goal line to goal line),
-y along the width, "top" at y = width; i.e. relative template coordinates times (length, width).
-
-Sports played on standardised courts (handball 40 x 20 m, basketball 28 x 15 m) have no model: there
-the relative template position times the court size is already metric.
-"""
+"""Metric pitch models for the calibration templates: keypoints in metres for the actual pitch size. See docs/components/backend/calibration.md (Pitch models)."""
 import logging
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
@@ -106,12 +94,8 @@ PITCH_MODELS: Dict[str, Tuple[Callable, Callable, Tuple[float, float]]] = {
 def resolve_keypoint(
     sport: Optional[str], name: str, template_rel: Sequence[float], length: float, width: float
 ) -> Optional[Tuple[str, Tuple[float, float]]]:
-    """``(keypoint, (x, y) in metres)`` of a template marker on a ``length`` x ``width`` pitch, or None if the
-    sport has no model, the pitch can't carry its markings, or no keypoint matches.
-
-    The name decides; the template position must agree with it at the reference size. A name that doesn't
-    (unknown, or a template typo) is matched by its template position alone.
-    """
+    """``(keypoint, (x, y) in metres)`` of a template marker on a ``length`` x ``width`` pitch, or None. Matched
+    by name, else by template position (docs/components/backend/calibration.md, Pitch models)."""
     if sport not in PITCH_MODELS:
         return None
     keypoints, fits, (ref_length, ref_width) = PITCH_MODELS[sport]

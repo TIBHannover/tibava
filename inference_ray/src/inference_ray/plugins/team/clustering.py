@@ -1,13 +1,4 @@
-"""Team clustering of player tracks.
-
-Per crop a feature (jersey colour, the ReID embedding, or both), per track the median of up to
-``max_samples_per_track`` crops sampled evenly over the track, then KMeans / HDBSCAN over the tracks. The
-``num_teams`` most populous clusters become the teams 0..num_teams-1 (ordered by size); the other clusters
-(goalkeepers, referees, outliers) and HDBSCAN noise become -1.
-
-The plugin (``team_clustering.py``) picks the samples from the box geometry, crops them and computes the
-embeddings; this module holds the features and the clustering.
-"""
+"""Team clustering of player tracks: per-crop features and the clustering. See docs/components/inference/reid-and-teams.md (Team clustering)."""
 
 import logging
 from collections import defaultdict

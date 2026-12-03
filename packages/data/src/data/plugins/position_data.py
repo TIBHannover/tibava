@@ -24,12 +24,6 @@ class PositionData(Data):
         self.meta_data = data.get("meta_data")
         self.pos = data.get("pos")
         
-        # ----
-        # with self.fs.open_file("pos.json", "r") as f: # type: ignore
-        #     self.pos = json.dumps(json.load(f))
-        # with self.fs.open_file("pos.npz", "r") as f: # type: ignore
-        #     self.pos = np.load(f)
-
     def save(self) -> None:
         super().save()
         assert self.check_fs(), "No filesystem handler installed"
@@ -43,12 +37,6 @@ class PositionData(Data):
             },
         )
         
-        # ----
-        # with self.fs.open_file("pos.json", "w") as f:
-        #     json.dump(self.pos, f)
-        # with self.fs.open_file("pos.npz", "w") as f:
-        #     np.save(f, self.pos)
-
     def to_dict(self) -> dict:
         meta = super().to_dict()
         return {

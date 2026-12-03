@@ -75,30 +75,7 @@ function realRowIdx(cellId) {
   return realSlots.value.get(cellId)?.rowIdx ?? 0;
 }
 
-// --- Row-height coupling: everything defers to the video's size ---------
-//
-// The video is the one true anchor: it must always render at exactly the
-// size it'd have on its own (see VideoPlayer's own viewport-driven
-// max-height) — never stretched by a neighboring topview/widget, in
-// whichever row it ends up in. That size is also the ONE reference TopView
-// and every tabwindow widget defer to: a cell only gets its own natural/max
-// size when it's truly alone in its row (today's plain CSS Grid auto-row
-// sizing, untouched); the moment it shares a row with anything else — the
-// video, or another widget, e.g. KPI next to the heatmap — it's capped to
-// the video's height instead and scrolls its content internally (TopView
-// already ties its own content height to the video directly when position
-// data is loaded — see topViewStore usage — so this cap mainly matters for
-// its "no data selected" placeholder, and for widget/widget pairings).
-//
-// The video gets `align-self: start` so the grid's row-stretch never
-// applies to it, regardless of how tall its row ends up — that alone
-// guarantees its rendered height stays genuinely natural. A ResizeObserver
-// feeds that natural height back in as the cap applied to every other
-// non-solo cell, wherever it sits. TopView must NOT get the same
-// align-self override: it needs to stay stretchable so it fills up to the
-// video's height by default when they share a row (that's what makes its
-// "no data" placeholder match the video's size), rather than sitting at
-// its own, much shorter, natural height.
+// --- Row heights defer to the video's natural size (docs/components/frontend/analysis-view.md, Dashboard grid) ---
 function isVideoCell(cell) {
   return cell.kind === "video";
 }
@@ -120,13 +97,7 @@ function setAnchorWrapperRef(el, cell) {
   const ro = new ResizeObserver((entries) => {
     const h = entries[0]?.contentRect?.height;
     if (!h) return;
-    // Deferred a frame rather than applied straight from the observer
-    // callback — writing reactive state in here can trigger a re-layout
-    // within the same ResizeObserver cycle (the widget's max-height
-    // reacting to it, in turn nudging the grid), which is exactly what
-    // produces the (benign, but noisy) "loop completed with undelivered
-    // notifications" condition. Pushing the write to the next frame lets
-    // this cycle finish cleanly first.
+    // Next frame: writing here would re-trigger layout within this ResizeObserver cycle.
     requestAnimationFrame(() => {
       cellNaturalHeights[cell.id] = h;
     });
@@ -202,11 +173,7 @@ const isDragging = computed(() => wholeCellDragActive.value || !!dashboardStore.
 
 const addSlots = computed(() => {
   if (!dashboardStore.editMode) return [];
-  // Nothing left to place anywhere on the dashboard — hide the empty
-  // add-slot entirely instead of showing a "+" that can't do anything.
-  // Exception: a whole cell or a tab is actively being dragged — the slot
-  // must stay as a drop target regardless (to reposition an existing cell
-  // there, or because a dragged-out tab isn't "removed" until it's dropped).
+  // Hide the empty add-slot when nothing is left to place, unless a drag is on (it is a drop target).
   if (dashboardStore.availableWidgetIds.length === 0 && !isDragging.value) return [];
   const slots = [];
   displayRows.value.forEach((row, rowIdx) => {
@@ -268,32 +235,13 @@ function onDragStart(event, cellId) {
   dragOverTargetIndex.value = null;
   event.dataTransfer.effectAllowed = "move";
   event.dataTransfer.setData("text/plain", cellId);
-  // No custom drag image — cards render at natural size in edit mode now
-  // (no CSS-transform scaling to fight), so the browser's default snapshot
-  // of the dragged wrapper follows the cursor and matches on-screen size.
-  // That snapshot is taken synchronously right after dragstart fires, before
-  // any queued macrotask — so deferring the ghost-overlay-triggering state
-  // change here (instead of setting it immediately) keeps the real card
-  // content in the captured snapshot rather than the overlay that replaces
-  // it a moment later.
+  // Deferred so the browser's drag snapshot shows the real card, not the ghost overlay.
   setTimeout(() => {
     draggedCellId.value = cellId;
   }, 0);
 }
 
-// Switching the *applied* hover target (and so the reflow) waits for this
-// dwell time, restarted every time a dragover resolves to a *different*
-// target than the one currently applied — and dropped altogether if the
-// cursor comes back to the applied target before it elapses. Two dragover
-// events a few ms apart for a cursor sitting right on the boundary between
-// two hit zones — natural sub-pixel jitter, or the browser's own periodic
-// dragover ticks — used to flip the applied target back and forth on every
-// tick, reflowing the grid each time: that's the flicker, and it also meant
-// a drop could land on whichever target happened to be applied at that
-// exact instant rather than the one the user was visually settled on.
-// Requiring the *same new* target to keep reappearing for a short stretch
-// before it's applied filters that out, while staying effectively instant
-// for a deliberate, sustained hover.
+// Dwell time before a new hover target is applied, so boundary jitter doesn't reflow the grid (docs/components/frontend/analysis-view.md, Dashboard grid).
 const HOVER_DWELL_MS = 100;
 let hoverSwitchTimer = null;
 let pendingHoverKey = null;
@@ -338,12 +286,7 @@ function onDragEnd() {
   resetHoverTracking();
 }
 
-// Hovering an existing cell is split into three horizontal zones: its left
-// edge and right edge each target "insert beside it, on that side" (same as
-// before), but the middle now targets "take over this cell's whole row" —
-// so a group cell can be dropped straight at full width in one gesture
-// instead of always landing at half width and needing a separate manual
-// expand afterwards.
+// Hover zones of a cell: left / right edge insert beside it, the middle takes over its whole row.
 const EDGE_ZONE = 0.3;
 
 function onDragOverCell(event, cellId) {

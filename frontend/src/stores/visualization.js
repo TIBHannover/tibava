@@ -68,18 +68,7 @@ export const useVisualizationStore = defineStore(
     const kpiDataLoaded = ref(false);
     const isLoadingKpi = ref(false);
 
-    // Settings the user picks from the collapsible toolbar buttons on the KPI
-    // and Heatmap analysis tabs (TabWindowKPI.vue / TabWindowHeatmap.vue) —
-    // everything there except the one-shot "save/download" actions. Persisted
-    // (see below) so they survive a page reload for the rest of the session.
-    //
-    // Note: the pitch's area size (e.g. "full" vs a cropped half) is *not*
-    // here despite being one of these toolbar settings — it stays local to
-    // topViewStore (currentAreaSize, persisted there) since it's set together
-    // with currentSport.areaImage/widthRel/heightRel in the same
-    // onSportChange() call; splitting it out into this store required a
-    // circular import between the two stores that caused the pitch image and
-    // the actual selected area to desync after a reload.
+    // KPI / Heatmap toolbar settings, persisted for the session; the pitch area size lives in topViewStore.
     const kpiGroupMode = ref("player"); // 'player' | 'team'
     // null = not yet initialized; TabWindowKPI seeds this with the
     // sport-appropriate "all zones" default on first use.

@@ -1,37 +1,4 @@
-"""Server-sent-event fan-out between the celery workers and the gunicorn processes.
-
-Plugin status/progress is written by the celery worker, but the SSE stream that pushes
-it to the browser is held open by a *different* process (gunicorn). valkey pub/sub is
-the bridge -- it's already in the stack as the celery broker, so nothing new is added
-to the deployment.
-
-One channel per user keeps authorization trivial: a stream only ever subscribes to the
-channel of the user it authenticated as.
-"""
-
-
-# ---------> Run Status
-# TODO: Owner cache has no TTL
-# `owner_id_for_video()`caches indefinitely; ownership changes or deletions can leave stale entries.
-# --> Add a TTL to the owner cache, e.g. cache.set(key, owner_id, timeout=300).
-
-# TODO: No retry/backoff for Valkey
-# `publish()` is fire-and-forget (good), but repeated failures are only logged.
-# --> Optionally add a simple backoff or counter for repeated publish failures.
-
-# TODO: No explicit timeout on cache operations
-# Cache get/set can block if the backend is misconfigured.
-# --> Document that this is best-effort and must not block tasks.
-
-# ---------> Cancellation
-# TODO: Listener thread not joined
-# The listener thread is intentionally not joined, which is fine, but there is no guard against many short-lived watchers creating many threads over time.
-# -- > Consider a bounded thread pool or a shared watcher per resource type.
-
-# TODO: No timeout on pubsub.get_message
-# Uses timeout=1.0, which is fine, but if Valkey is slow or the network is flaky, threads can pile up.
-# --> Consider a small per-process limit on active watchers if you expect very high churn.
-
+"""Server-sent-event fan-out from the celery workers to the gunicorn processes over valkey pub/sub, one channel per user. See docs/components/backend/plugin-runs.md (Live events)."""
 
 import os
 import json
@@ -175,9 +142,7 @@ def subscribe(user_id):
         except Exception:
             logger.debug("Failed to close pubsub cleanly", exc_info=True)
 
-# NOTE: A long-running task (HLS conversion, a plugin run) subscribes to its own valkey
-# channel and reacts the instant a cancel message arrives.
-# Uses the same valkey instance/connection helper as the event stream above.
+# Long-running tasks subscribe to their own cancel channel (same valkey helper as the event stream).
 def cancel_channel(kind, resource_id) -> str:
     return f"{CANCEL_CHANNEL_PREFIX}:{kind}:{resource_id}"
 
@@ -196,20 +161,9 @@ def publish_cancel(kind, resource_id) -> bool:
 
 @contextmanager
 def cancellation_watcher(kind, resource_id, on_cancel=None):
-    """Yields a threading.Event that's set the moment publish_cancel(kind, resource_id)
-    is called, for the lifetime of the `with` block.
-    
-    Cancellation is pushed immediately through Valkey.
-    
-    This context manager:
-        - Creates a threading.Event
-        - Opens a Valkey pub/sub connection
-        - Subscribes to the resource-specific cancellation channel
-        - Starts a daemon listener thread
-        - Sets the event when a cancellation message arrives
-        - Optionally executes `on_cancel()` on the listener thread
-        - Closes the pub/sub connection when the context exits
-    """
+    """Yields a threading.Event that is set the moment publish_cancel(kind, resource_id) is called, for the
+    lifetime of the ``with`` block. A daemon thread listens on the resource's valkey channel and optionally runs
+    ``on_cancel()``; the pub/sub connection closes on exit."""
     event = threading.Event()
 
     try:

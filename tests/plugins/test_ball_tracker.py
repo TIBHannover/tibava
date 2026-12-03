@@ -1,9 +1,9 @@
 """Kalman ball tracker (inference_ray/plugins/tracker/ball_tracker.py).
 
 Per frame the ball detector reports candidates. The tracker picks at most one of them as the ball, links them into
-one path for the whole clip, fills short gaps and compensates the camera's motion (the algorithm is described in
-the module docstring of ball_tracker.py). These tests feed it synthetic clips with known true positions
-(tests/plugins/ball_clips.py), so the assertions compare the output path with the truth.
+one path for the whole clip, fills short gaps and compensates the camera's motion (the algorithm:
+docs/components/inference/tracking.md, Ball tracker). These tests feed it synthetic clips with known true
+positions (tests/plugins/ball_clips.py), so the assertions compare the output path with the truth.
 
 Its backend parameters are tested in test_object_tracker_params.py, the camera motion estimate in
 test_camera_motion.py.

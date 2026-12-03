@@ -55,14 +55,6 @@ def download_file(file, output_dir, output_name=None, max_size=None, extensions=
         with open(os.path.join(output_dir, output_path), "wb") as f:
             for chunk in file.chunks():
                 f.write(chunk)
-        # ----> NOTE: atomic move
-        # input_path = getattr(file, 'temporary_file_path', None) and file.temporary_file_path()
-        # if input_path and os.path.exists(input_path):
-        #    shutil.move(input_path, str(output_path))
-        # else:
-        #    with open(output_path, "wb") as f:
-        #        for chunk in file.chunks():
-        #            f.write(chunk)
 
         return {"status": "ok", "path": Path(output_path), "origin": file.name, "ext": ext}
     except Exception:

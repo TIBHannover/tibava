@@ -5,11 +5,7 @@ import { usePlayerStore } from "@/stores/player";
 import { usePositionDataStore } from "@/stores/position_data";
 import { useUploadTracker } from "@/composables/useUploadTracker";
 
-// Placeholder for the event types a future CV pipeline (action spotting, with xG/VAEP scoring
-// layered on top later -- see TabWindowEvents.vue) would emit. Keyed the same way a real
-// PluginRunResult-backed "events_data" payload eventually would be: a stable `event_type` id.
-// Labels come from i18n (visualization.events.event_type.*); icon/color stay here since
-// they're purely a display concern, not part of the (future) backend payload.
+// Placeholder event types for a future action-spotting pipeline (docs/components/frontend/data-stores.md, Event data); labels from i18n.
 export const EVENT_TYPE_META = {
   goal: { icon: "mdi-soccer", color: "#2e7d32" },
   shot_on_target: { icon: "mdi-target", color: "#1565c0" },
@@ -40,13 +36,7 @@ export const KPI_COLUMN_IDS = Object.keys(KPI_COLUMN_META);
 // position data to size a window against -- see eventsData below -- this fixed fallback).
 const DUMMY_WINDOW_MS = 2 * 60 * 1000;
 
-// Dummy events still need a plausible player/team to attach to. Normally that's
-// topViewStore.precomputedPlayerList, but event data is meant to be its own thing,
-// independent of position data (a future action-spotting plugin would run on the raw
-// video, not on tracking output) -- see EventDataMenu.vue, which no longer gates on
-// hasPositionData. Two 11-a-side rosters on the same team_id scale position data uses
-// (3/4 == red/blue, see visualizationStore.teamColorMapping) keep things looking sane
-// when Events is used standalone, without any position data loaded.
+// Dummy rosters (team_id 3 / 4) so event data works standalone, without position data.
 const FALLBACK_TEAM_IDS = [3, 4];
 function fallbackPlayerList() {
   const players = [];
@@ -96,12 +86,7 @@ function _dummyEventsForSeed(seedStr, players, windowEnd) {
       type === "goal"
         ? Math.round((0.1 + rand() * 0.5) * 1000) / 1000 // 0.100 - 0.600
         : Math.round((0.001 + rand() * 0.079) * 1000) / 1000; // 0.001 - 0.080
-    // xG (pre-shot probability the chance results in a goal) only makes sense for shots
-    // -- goals and shots that didn't score, but not e.g. fouls or cards. xSuccess
-    // (probability the action was executed as intended) and xImpact (context-weighted
-    // match-outcome value, see xImpact_Revision_D2.pdf) apply to every event type. None
-    // of this is meant to be realistic, just representative placeholders for the real
-    // pipeline down the line.
+    // Placeholder values: xG for shots only, xSuccess and xImpact for every event type.
     const isShot = type === "goal" || type === "shot_on_target" || type === "shot_off_target";
     const xg = isShot ? Math.round((0.05 + rand() * 0.85) * 100) / 100 : null; // 0.05 - 0.90
     const xsuccess = Math.round((0.5 + rand() * 0.5) * 100) / 100; // 0.50 - 1.00
@@ -145,12 +130,7 @@ export const useEventsStore = defineStore(
     const selectedEventDataSetId = ref(null);
     const hasEventData = computed(() => selectedEventDataSetId.value != null);
 
-    // Stand-in for a future PluginRunResult (type=TYPE_EVENTS) payload: a flat list of
-    // { id, event_type, timestamp, player_id, team_id, VAEP, x, y }. Timestamps are ms
-    // on the same clock as playerStore.currentTime / topViewStore.sortedFrameKeys, and
-    // player_id/team_id resolve through topViewStore.metaDataTopView exactly like position
-    // and KPI data do -- so once a real detector lands, only _dummyEventsForSeed() below
-    // needs replacing with an actual fetch (triggered from selectEventDataSet).
+    // Stand-in for a future TYPE_EVENTS result (docs/components/frontend/data-stores.md, Event data).
     const eventsData = computed(() => {
       if (!selectedEventDataSetId.value) return [];
       const players = topViewStore.precomputedPlayerList.length
@@ -179,15 +159,7 @@ export const useEventsStore = defineStore(
     const sortColumn = ref(null);
     const sortDir = ref("asc");
 
-    // No real backend endpoint exists yet for event data (see eventDataSets above) -- adds a
-    // client-side-only entry instead of an actual API upload, same "dummy for now" approach the
-    // rest of this store already takes for eventsData itself. Mirrors
-    // positionDataStore.uploadPositionData's role, minus the actual network round-trip. Doesn't
-    // auto-select the new entry -- picking it is still a separate step via ModalEventDataSelect
-    // (mirrors positionDataStore.uploadPositionData, which likewise only refreshes the list).
-    // Upload progress + ETA plumbing, ready for when a real /event_data/upload endpoint
-    // lands: pass `onEventUploadProgress` to that axios call and wrap it in
-    // startEventUpload()/finishEventUpload(). Inert for the current client-only dummy.
+    // Client-side entry instead of an upload (no endpoint yet); the progress plumbing is ready for one.
     const {
       isUploading: isUploadingEventData,
       progress: eventUploadProgress,
@@ -213,25 +185,14 @@ export const useEventsStore = defineStore(
       }
     }
 
-    // Clears just the current selection, leaving eventDataSets (the uploaded/demo entries
-    // themselves) intact -- unlike resetEventData below, which also wipes that list. Used by
-    // TabWindowEvents' "Create new event data" menu item so the card falls back to
-    // EventDataMenu with everything already uploaded/generated for this video still there to
-    // pick from via Select, instead of losing it.
+    // Clears the selection only, keeping eventDataSets (unlike resetEventData).
     function deselectEventData() {
       selectedEventDataSetId.value = null;
       selectedPlayerIds.value = null;
       pinnedEventId.value = null;
     }
 
-    // Called from AnalysisView.vue's onBeforeUnmount (mirrors visualizationStore.resetKpiData /
-    // calibrationAssetStore.resetCalibrationAsset there) -- event data sets are uploaded/
-    // generated per video, not a reusable global list, so despite eventDataSets/
-    // selectedEventDataSetId being sessionStorage-persisted (survives a reload of *this* video),
-    // they still need clearing on navigating away, or the next video opened in the same tab
-    // would inherit this one's dummy/uploaded events instead of a clean "no event data yet"
-    // state. Leaves display preferences (selectedEventTypes, visibleKpiColumns, sortColumn/Dir)
-    // alone -- those aren't video-bound data, same as resetKpiData leaves kpiGroupMode etc.
+    // Clears per-video event data when AnalysisView unmounts; display preferences stay.
     function resetEventData() {
       eventDataSets.value = [];
       deselectEventData();
@@ -253,12 +214,7 @@ export const useEventsStore = defineStore(
 
     function selectEventDataSet(id) {
       selectedEventDataSetId.value = id;
-      // Seed the shared time-range selector (VisualizationTimeSelector/EventsTimeline, driven
-      // by positionDataStore.selectedTimeRange) from this data set's own event span when no
-      // position data has set a real range yet (still at the {0, 0} default -- see
-      // position_data.js) -- otherwise the timeline has nothing to scale to when Events is used
-      // standalone, without any position data loaded. Leaves an already-meaningful range (from
-      // position data) untouched.
+      // Seed the shared time range from this data set while no position data has set one.
       const range = positionDataStore.selectedTimeRange;
       if (range.start === 0 && range.end === 0) {
         const timestamps = eventsData.value.map((e) => e.timestamp);
@@ -277,26 +233,13 @@ export const useEventsStore = defineStore(
       });
     });
 
-    // Index (within filteredEvents, i.e. chronological order) of the next event at/after
-    // the current playback time -- drives the timeline's "you are here" framing. Kept
-    // chronological (not reordered by sortColumn) since it's about playback position, not
-    // table display order; nextEventId below is the table-order-independent form of this
-    // EventsList.vue actually needs for its "up next" row highlight/auto-scroll.
+    // Chronological index of the next event at/after the playback time; nextEventId is the table-order form.
     const nextEventIndex = computed(() => {
       const t = playerStore.currentTime;
       return filteredEvents.value.findIndex((e) => e.timestamp >= t);
     });
 
-    // Set by jumpToEvent (click in EventsList.vue or on an EventsTimeline.vue marker) and
-    // takes over nextEventId below while it's set. Needed because jumpToEvent seeks to a
-    // few seconds *before* the clicked event (see leadMs) so playback shows its build-up --
-    // during that lead-in, currentTime sits behind the clicked event's own timestamp, and if
-    // some *other* event happens to fall inside that gap, the plain time-based lookup above
-    // would highlight that other (chronologically earlier) event instead of the one actually
-    // clicked. Cleared by the watcher below once playback actually reaches the next event
-    // after the clicked one -- not just re-derived on the fly -- so rewinding back into the
-    // same lead-in window afterwards doesn't resurrect a highlight that's already been
-    // superseded.
+    // Pins the highlight to the clicked event during jumpToEvent's lead-in; cleared once playback reaches the next event.
     const pinnedEventId = ref(null);
     watch([() => playerStore.currentTime, filteredEvents], ([t, events]) => {
       const pinnedId = pinnedEventId.value;
@@ -375,13 +318,7 @@ export const useEventsStore = defineStore(
       playerStore.setTargetTime(Math.max(0, event.timestamp - leadMs));
     }
 
-    // Releases the pin set by jumpToEvent above, immediately (regardless of direction) --
-    // for a manual seek that isn't itself a click on some other event (dragging
-    // EventsTimeline.vue's current-time line, or clicking a blank spot on its track). Those
-    // are an explicit "take me somewhere else" from the user, unlike plain forward playback
-    // continuing after a click, so the fixed highlight shouldn't ride along with them the
-    // way it rides along through the watcher above -- call this alongside (not instead of)
-    // the player store's own setTargetTime for that seek.
+    // Releases jumpToEvent's pin on a manual seek elsewhere; call it alongside setTargetTime.
     function clearPinnedEvent() {
       pinnedEventId.value = null;
     }

@@ -173,15 +173,10 @@ def convert_to_hls(
     manifest_path: str,
     **kwargs: Any,
 ) -> subprocess.Popen[str] | subprocess.CompletedProcess[str]:
-    """Convert a media file to HLS using FFmpeg.
+    """Convert a media file to HLS using FFmpeg; returns the running Popen.
 
-    Returns a running Popen instance. 
-    FFmpeg's stderr is inherited by the worker/container logger, avoiding a pipe-buffer
-    deadlock. The process starts in its own session so callers can terminate
-    its entire process group using `terminate_process_group`.
-    
-    Caller must drain stdout to avoid blocking FFmpeg.
-    """
+    stderr goes to the container log (no pipe-buffer deadlock); the caller must drain stdout. The process has its
+    own session, so ``terminate_process_group`` can stop the whole group."""
     command = _build_command(file_in, manifest_path, kwargs)
     logger.debug("FFmpeg command: %s", " ".join(command))
 

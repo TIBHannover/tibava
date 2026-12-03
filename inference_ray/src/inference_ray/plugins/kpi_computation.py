@@ -92,9 +92,7 @@ class KpiComputation(
             for int_id_str, info in pos_meta.get("player_ids", {}).items():
                 player_id_by_orig[info["id"]] = int(int_id_str)
 
-        # Skip teams that aren't real player teams: 0=ball, 2=refs, 1=inactive.
-        # `ball_team_ids` is kept (set of original team ids) but populated for both ball AND ref groups,
-        # since both must be filtered out of KPI computation.
+        # Skip non-player teams (0 ball, 1 inactive, 2 referees); ``ball_team_ids`` holds the ball and referee ids.
         SKIP_TEAM_IDS = {0, 1, 2}
         ball_team_ids = set()
         framerate = None
@@ -251,12 +249,7 @@ class KpiComputation(
                             x_m = pos_x_norm * field_length - field_length / 2.0
                             y_m = (1.0 - pos_y_norm) * field_width - field_width / 2.0
 
-                        # A player's per-frame team id can occasionally differ from their
-                        # "home" team (the first non-skip team id they were ever seen with,
-                        # see player_team_map above) -- e.g. transient team_clustering noise.
-                        # player_col_idx only has columns for tid's home-team players, so
-                        # such a frame is simply dropped (stays NaN) rather than crashing on
-                        # a KeyError for a player who isn't a home-team member here.
+                        # A frame where the player's team is not their home team (team-clustering noise) stays NaN.
                         col = player_col_idx.get(p_id)
                         if col is None:
                             continue
@@ -288,10 +281,7 @@ class KpiComputation(
         frame_offset = 0
 
         # ----------------- PROGRESS
-        # Flattening the KPI arrays into per-frame dicts is the bulk of the runtime for
-        # a full match, so progress is reported through it instead of only firing 1.0 at
-        # the very end. Throttled to once a second -- each call writes into the shared
-        # dict the analyser server polls. The last 5% stay for serializing the output.
+        # Reported through the flattening (the bulk of the runtime), at most once a second; the last 5 % is output.
         import time as _time
 
         _progress_state = {"last": 0.0}
@@ -475,10 +465,7 @@ class KpiComputation(
                             ])
 
         elif fmt == "dfl":
-            # pos_data is Dict[half_name → Dict[team_name → XY]].
-            # Halves are concatenated into a flat frame index using frame_offset.
-            # Ball is included as a regular group; its player_id falls back to "Ball_p0"
-            # since it has no teamsheet entry.
+            # pos_data: {half: {team: XY}}, halves concatenated via frame_offset; the ball's player_id is "Ball_p0".
             for half_pos, (half_name, teams_dict) in enumerate(pos_data.items()):
                 team_kpi_arrays = {}
                 n_frames = None

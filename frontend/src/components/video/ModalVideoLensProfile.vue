@@ -70,11 +70,7 @@ const videoData = computed(() => videoStore.get(props.video) ?? null);
 
 const saving = ref(false);
 const error = ref(null);
-// What the picker reports: it starts out on what the video carries and reports every change
-// afterwards (see LensProfileSelect). Nothing here re-syncs it from the video entry -- that entry
-// is replaced on every refresh of the gallery (the live event stream and its polling fallback
-// both do that while a plugin run is going), which used to throw the user's pick away again and
-// made saving appear to do nothing. Null only until the picker has mounted.
+// The picker's report; not re-synced from the video entry, which every gallery refresh replaces. Null until mounted.
 const selection = ref(null);
 
 const submit = async () => {

@@ -77,14 +77,6 @@ export class ScalarColorTimeline extends Timeline {
     // console.log(deltaTime)
     // console.log(this.pData.delta_time)
     times.forEach((t, i) => {
-      // if (i > 0) {
-      //   return
-      // }
-      // console.log('##############')
-      // console.log(t)
-      // console.log(y[i])
-      // console.log(this.pData.delta_time)
-      // console.log(deltaTime)
 
       let color = scalarToHex(y[i], this.pColormapInverse, this.pColormap);
       // colorRects.rect(r * t, 0, r * deltaTime, this.pHeight);

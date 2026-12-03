@@ -193,12 +193,7 @@ watch(
 const { showCalibrationCreate, onCreateCalibration, onSelectCalibration } =
   useCalibrationCreateFlow(dialog);
 
-// This flow never exposes per-plugin parameters -- every run below submits with the same
-// defaults each plugin's own (Complex-mode) modal starts with, see usePluginParams.js.
-// Destructured (rather than kept as `dlt.parameters`) so <script setup>'s template compiler
-// auto-unwraps it -- a nested `dlt.parameters` access in the template stays a Ref object
-// instead of the array Parameters.vue expects (see the "$props.parameters.filter is not a
-// function" crash this used to cause).
+// Runs submit their default parameters; destructured so the template auto-unwraps the refs.
 const {
   parameters: dltParameters,
   optionalParameters: dltOptionalParameters,
@@ -249,12 +244,7 @@ const ballTracking = ref(false);
 const teamAssignment = ref(false);
 const reIdentification = ref(false);
 
-// paramsFactory functions (objectTrackerParams/teamClusteringParams/osnetReidParams) call
-// useI18n() internally, which -- like any composable relying on getCurrentInstance() -- only
-// works while a component's setup() is still running. Calling them lazily from inside
-// runPlugins()/a click handler (as this used to) crashes with "Must be called at the top of a
-// `setup` function". So every run this modal can submit is built once, right here at setup
-// time, and only *submitted* (read via .value) later on click.
+// The paramsFactory functions call useI18n(), so every run is built here during setup, not in a click handler.
 const playerTrackerParams = objectTrackerParams(); // tracking_target defaults to "player"
 const ballTrackerParams = objectTrackerParams();
 const ballTargetField = ballTrackerParams.parameters.value.find(
@@ -282,13 +272,7 @@ const submitWithObjectTrackerId = (params, plugin, objectTrackerId) => {
   );
 };
 
-// Team Assignment/Re-ID need a *finished* player-tracking run's id as input -- submitting them
-// alongside a still-running object_tracker used to crash on the backend, so this used to wait
-// client-side for it to reach DONE first. That's now handled server-side instead: the
-// run_plugin celery task itself reschedules team_clustering/osnet_reid via Celery's own retry
-// until their object_tracker_id dependency is DONE (see plugin_manager.py's run_plugin task) --
-// so here it's safe to just submit them immediately, right alongside a freshly-started Object
-// Tracker run, same as an already-finished existing run needs no special-casing either.
+// Team Assignment / Re-ID are submitted right away: the backend waits for their object_tracker_id run.
 const runDependentPlugins = (objectTrackerId) => {
   if (!objectTrackerId) return;
   if (teamAssignment.value) {

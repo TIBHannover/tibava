@@ -57,12 +57,7 @@ class AnalyserProgressCallback(AnalyserPluginCallback):
 
 
 class ValkeyProgressCallback(AnalyserPluginCallback):
-    """Publishes plugin progress to the shared valkey channel keyed by job_id, so the
-    analyser's GetPluginStatus can report it back to the backend (utils.progress_channel).
-
-    Throttled on the value delta so a per-frame callback on a long video doesn't hammer
-    valkey; 1.0 is always flushed.
-    """
+    """Publishes plugin progress to the job's valkey channel; throttled on the value delta, 1.0 always flushed."""
 
     def __init__(self, job_id, min_delta: float = 0.01) -> None:
         self._job_id = job_id
@@ -179,7 +174,6 @@ class AnalyserPluginManager(Manager):
 
         return export_helper
 
-    # TODO I am not sure if this is fine here
     def plugin_status(self):
         # print(f"{self.status_base_url}/api/serve/applications/", flush=True)
         try:
@@ -247,8 +241,6 @@ class AnalyserPluginManager(Manager):
 
         return plugin_to_run(config)
 
-    # TODO: Long-running plugin implementations should periodically check cancel_event
-    # to exit early (the HTTP call itself has a timeout).
     def __call__(
         self,
         plugin: str,
@@ -275,11 +267,7 @@ class AnalyserPluginManager(Manager):
 
         plugin_to_run = plugins[plugin]
 
-        # NOTE: Uses an injected HTTP session or the module-level requests object.
-        # `session` (a requests.Session), when given, is what `abort_plugin()` closes
-        # from another thread to force this call to unblock (see, analyser/server.py).
-        # Falls back to the plain `requests` module for callers that don't need that
-        # (e.g. the CLI client), which behaves the same for a single call.
+        # ``session`` lets abort_plugin() close this call from another thread (analyser/server.py).
         http = session if session is not None else requests
 
         # logging.info(f"{self.base_url}{plugin_to_run['route']}", flush=True)

@@ -47,11 +47,8 @@ class CalibrationLensSolve(
     requires=requires,
     provides=provides,
 ):
-    """Self-calibrates the lens distortion of a static camera from clicked pitch keypoints and the painted pitch
-    markings (prior-free angular-polynomial solver, see inference_ray/calib). Returns the lens in
-    physical units as JSON, with the solver rounds, the pose fit under the lens and the frames used.
-
-    When the solver finds no usable lens, the JSON carries ``failure`` ({"type", "message"}) instead of a lens."""
+    """Lens self-calibration from clicked pitch keypoints and the painted markings (docs/components/inference/calibration.md). Returns the lens as
+    JSON, or ``failure`` ({"type", "message"}) when the solver finds no usable lens."""
 
     def __init__(self, config=None, **kwargs):
         super().__init__(config, **kwargs)
@@ -113,10 +110,7 @@ class CalibrationLensSolve(
                 progress=lambda p: self.update_callbacks(callbacks, progress=0.1 + 0.85 * p),
             )
         except ValueError as e:
-            # The solver's ValueErrors are its "no usable lens from this input" outcomes (no markings found,
-            # no physical pose, a lens that constrains too little, ...). They are reported as a result, not
-            # raised: the backend task falls back to a fit without lens correction and tells the user why,
-            # and a raised error would mark the plugin run as failed while that fallback still runs.
+            # "No usable lens" is a result, not a failed run: the backend task falls back to a fit without lens correction.
             logger.warning(f"Lens solver: no usable lens ({e})")
             with data_manager.create_data("StringData") as output_data:
                 output_data.text = json.dumps({

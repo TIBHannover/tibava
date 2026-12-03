@@ -4,11 +4,7 @@ import axios from "../plugins/axios";
 import config from "../../app.config";
 import { fromPosDataObject } from "../plugins/compact_posdata";
 
-/**
- * Module-level in-memory cache: trackingDataId -> { posData, metaData }
- * Lives for the browser session (cleared on page reload).
- * Replaces IndexedDB to avoid the structuredClone overhead on write/read.
- */
+/** Session cache trackingDataId -> { posData, metaData } (in memory, no structuredClone cost). */
 const _posDataCache = new Map();
 
 export const usePosdataWorkerStore = defineStore("posdataWorker", () => {

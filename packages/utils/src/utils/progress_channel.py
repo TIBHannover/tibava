@@ -1,10 +1,4 @@
-"""Cross-service plugin-progress channel.
-
-The analyser gRPC server hands each plugin run a ``job_id`` and then can only make a
-single blocking HTTP call to Ray Serve for the result.
-
-Valkey is used in to store the progress of each ray deployment.
-"""
+"""Cross-service plugin-progress channel: Ray plugins publish progress per ``job_id`` to valkey, the analyser reads it."""
 import os
 import logging
 

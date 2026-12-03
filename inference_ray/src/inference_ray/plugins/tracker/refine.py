@@ -1,12 +1,5 @@
-"""Offline refinement of a finished player-track state (``Tracker.finalize``). Both work on top of any player tracker and are configured in its parameters
-(``gta_link`` / ``interpolation``, each with ``enabled``).
-
-- ``GTALink``: GTA-Link (Sun et al., ACCV-W 2024, MIT, vendored in ``third_party/gta_link``) splits tracklets whose
-  appearance clusters into several identities and connects tracklets of the same identity. Optionally it cuts the
-  split tracklets at crossings (``crossings.py``, ``gta_link.cut``) and connects the pieces with the constrained
-  re-linker (``relink.py``, ``gta_link.relink``) instead of GTA-Link's connect step.
-- ``Interpolation``: linear interpolation of short gaps, re-implementing the behaviour of Deep-EIoU's
-  ``tools/sport_interpolation.py`` (that repository has no license, so none of its code is used).
+"""Offline refinement of a finished player-track state (``Tracker.finalize``): GTA-Link and gap interpolation.
+The interpolation re-implements Deep-EIoU's behaviour without its (unlicensed) code. See docs/components/inference/tracking.md (Refinement).
 """
 
 import logging
@@ -46,12 +39,7 @@ def _frames_from_tracks(tracks: Dict[int, List], num_frames: int, scores=None) -
 
 class GTALink:
     """Embeds every output box while its frame is in memory (``observe``), then splits and connects the
-    tracklets over the whole clip (``refine``), as GTA-Link's ``generate_tracklets.py`` + ``refine_tracklets.py``.
-
-    The boxes come from the tracker state instead of a MOT file; output IDs are renumbered 1..N in
-    sorted order and every score is 1 (upstream's ``save_results``). The connect step (or the re-linker) always runs:
-    upstream's ``use_connect`` switch is not offered. ``spatial_factor`` applies to GTA-Link's connect step only.
-    """
+    tracklets over the whole clip (``refine``). Differences from upstream: docs/components/inference/tracking.md (Refinement)."""
 
     DEFAULTS = {'use_split': True, 'min_len': 100, 'eps': 0.6, 'min_samples': 10, 'max_k': 3,
                 'spatial_factor': 1.0, 'merge_dist_thres': 0.4}

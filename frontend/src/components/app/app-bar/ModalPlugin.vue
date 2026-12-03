@@ -1081,7 +1081,6 @@ const plugins = ref([
       },
     ],
   },
-  // TODO: add extra view for all calibration plugins
 ]);
 
 // Toggle visibility of filter hyperparameters for kpi_computation based on selected filter_type
@@ -1257,14 +1256,7 @@ const runPlugin = async (plugin, parameters, optional_parameters) => {
     }
   }
 
-  // `hidden` always means "not applicable to the current selection" (e.g.
-  // kpi_computation's format-dependent tracking_data_id / object_tracker_run_id /
-  // calibration_id, or object_tracker's detector-dependent params) -- such
-  // entries are dropped entirely rather than submitted with a stale/empty
-  // value, so the backend falls back to its own defaults / conditional logic.
-  // Parameters additionally tagged with `group` (e.g. object_tracker's
-  // detector_params / tracker_params) are bundled into a single nested
-  // object under that group name instead of being submitted individually.
+  // `hidden`: not applicable here, dropped from the submission (backend defaults apply); `group`: bundled into one nested object.
   const grouped = {};
   const ungrouped = [];
   for (const e of parameters) {

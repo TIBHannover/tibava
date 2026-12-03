@@ -33,11 +33,7 @@ export const useBboxesStore = defineStore(
     const bboxBallMetaData = ref(null);
     const bboxBallPluginRunId = ref(null);
 
-    // Raw osnet_reid mapping ({frame_time: {old_track_id: new_reid_id}}), set by
-    // topViewStore.mergeReid once a ReID run is merged. b[0] in bboxDataActive then shows the
-    // new reid id, but the backend's stored BboxesData for bboxPluginRunId still only knows the
-    // original track_id -- translatePlayerId (below) reverses the swap for a given frame before
-    // edits/deletes are sent, so editing continues to work without any backend changes.
+    // osnet_reid mapping ({frame_time: {old_track_id: new_reid_id}}) set by mergeReid; translatePlayerId sends edits with the original id.
     const bboxReidMapping = ref(null);
 
     const isLoading = ref(false);
@@ -79,13 +75,7 @@ export const useBboxesStore = defineStore(
       }
     };
 
-    // Once a ReID run is merged (bboxReidMapping set), the player_id shown/edited in the UI is
-    // the new reid id. Single-box edits (bbox tab) are translated back to the original
-    // track_id for the affected frame so the existing edit endpoint (which only knows the
-    // object_tracker run's original ids) still finds the right row. Bulk "apply to all
-    // player id" edits are intentionally left untranslated -- a single reid identity can map
-    // to several different original track_ids over time, so a global rename is ambiguous; that
-    // mode is hidden in the UI whenever a ReID merge is active (see ModalBboxUpdate.vue).
+    // Single-box edits go out with the original track_id; bulk "all player id" edits are hidden while a ReID merge is active.
     const translatePlayerId = (bboxData) => {
       if (!bboxReidMapping.value || bboxData.applyAllPlayerId || bboxData.applyAllTeamId) {
         return bboxData;
@@ -151,13 +141,7 @@ export const useBboxesStore = defineStore(
           if (bboxData.bytetrackRunId === bboxBallPluginRunId.value) {
             topViewStore.refreshBallBboxData(res.data.entry.bboxes, res.data.entry.meta_data);
           } else if (topViewStore.teamClusteringRunId || topViewStore.reidRunId) {
-            // A team_clustering/reid merge is layered on top of this run client-side only
-            // (see topViewStore.mergeTeamAssignment/mergeReid) -- the server has no notion
-            // of it, so res.data.entry.bboxes is still the run's raw, un-merged data.
-            // Replacing bboxDataActive with it wholesale would drop the merge for every
-            // row except the one just edited. Patch the same edit directly onto the
-            // already-merged copy instead, using the as-displayed (pre-translation)
-            // request so ids line up with what's stored in bboxDataActive.
+            // The response is un-merged data: patch the edit onto the merged copy instead (docs/components/frontend/data-stores.md, Merges).
             topViewStore.applyLocalBboxEdit(bboxDataAsDisplayed);
           } else {
             bboxMetaData.value = res.data.entry.meta_data ?? null;
@@ -253,12 +237,7 @@ export const useBboxesStore = defineStore(
       showBoundingBox.value = !showBoundingBox.value;
     };
 
-    // Player-id label on the video overlay's bounding boxes. Deliberately its own flag
-    // rather than reusing topViewStore.showPlayerId — the video and top-view cards render
-    // fully separate entity overlays now, so showing ids in one shouldn't force them on in
-    // the other (see viewBoundingBox above, which already only ever affected this overlay).
-    // Defaults to on (unlike showBoundingBox/topViewStore.showPlayerId) since the id label
-    // is the main thing that makes the box overlay useful once it's switched on.
+    // Video-overlay player-id label, independent of topViewStore.showPlayerId; on by default.
     const showPlayerId = ref(true);
     const viewPlayerId = () => {
       showPlayerId.value = !showPlayerId.value;

@@ -50,7 +50,6 @@ class TimelineSegmentAnnotate(ApiView):
             if "annotations" in data and isinstance(data.get("annotations"), (list, set)):
                 for annotation in data.get("annotations"):
                     # check if there is a category with this name for this video
-                    # TODO: check name and color in dict
                     annotation_category_db = None
                     if "category" in annotation and isinstance(annotation.get("category"), Dict):
                         category = annotation.get("category")
@@ -68,7 +67,6 @@ class TimelineSegmentAnnotate(ApiView):
                             annotation_category_added.append(annotation_category_db.to_dict())
 
                     # check if there is a existing annotation with this name and category for this video
-                    # TODO: check name and color in dict
                     query_dict = {"video": video_db, "name": annotation.get("name"), "owner": request.user}
                     if annotation_category_db:
                         query_dict["category"] = annotation_category_db
@@ -188,7 +186,6 @@ class TimelineSegmentAnnotateRange(ApiView):
             if "annotations" in data and isinstance(data.get("annotations"), (list, set)):
                 for annotation in data.get("annotations"):
                     # check if there is a category with this name for this video
-                    # TODO: check name and color in dict
                     annotation_category_db = None
                     if "category" in annotation and isinstance(annotation.get("category"), Dict):
                         category = annotation.get("category")
@@ -206,7 +203,6 @@ class TimelineSegmentAnnotateRange(ApiView):
                             annotation_category_added.append(annotation_category_db.to_dict())
 
                     # check if there is a existing annotation with this name and category for this video
-                    # TODO: check name and color in dict
                     query_dict = {"video": video_db, "name": annotation.get("name"), "owner": request.user}
                     if annotation_category_db:
                         query_dict["category"] = annotation_category_db

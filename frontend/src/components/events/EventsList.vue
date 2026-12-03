@@ -181,16 +181,7 @@ const getTeamName = (teamId) => {
 const wrapperRef = ref(null);
 const headerRef = ref(null);
 
-// Every column but Marker/Time/Event(icon+type) gets its width measured from what's
-// actually in the list instead of a fixed guess. Marker is a decorative 3px bar with no
-// text; Time and Event each come from a small, bounded vocabulary (a fixed timecode
-// format; a fixed set of translated event-type labels) where "widest possible label" is
-// knowable and stable, so a hand-picked fixed width for those never goes wrong. Every
-// other column's content is open-ended (team/player names, KPI values with varying
-// decimal formatting -- "-" vs "12.345") and can't be bounded that way up front.
-// Each ref's initial value matches the column's old fixed width -- both the
-// pre-measurement fallback and the floor measurements never shrink below (see
-// measureColumnWidths' `floor` argument).
+// Open-ended columns are sized from their content (never below the old fixed width); Marker / Time / Event stay fixed.
 const playerColumnWidth = ref(110);
 const teamColumnWidth = ref(50);
 const xgColumnWidth = ref(46);
@@ -198,16 +189,7 @@ const xsuccessColumnWidth = ref(78);
 const vaepColumnWidth = ref(50);
 const ximpactColumnWidth = ref(64);
 
-// Clones an already-rendered element matching `selector` (so the probe carries that
-// element's exact classes -- and, since these are Vue SFC scoped styles compiled to
-// `.foo[data-v-xxxxx]`, its scoped-style attribute too -- rather than approximating its
-// font/padding by hand), forces it into a self-contained shrink-to-fit box regardless of
-// whatever fixed width/overflow-clipping/flex-item-blockification the original element
-// has in its normal table context, and returns the widest rendered width across `texts`
-// plus the template element's own current text (its header label for every column here
-// except Team's badge, which has no header counterpart -- see measureColumnWidths --
-// so the column never ends up narrower than its own header label needs). Returns null
-// if nothing matching `selector` has rendered yet (nothing to clone from).
+// Widest rendered width of `texts` and the header label, measured on a shrink-to-fit clone of `selector` (keeps scoped styles); null if none rendered yet.
 const measureMaxTextWidth = (selector, texts) => {
   const wrapper = wrapperRef.value;
   const templateEl = wrapper?.querySelector(selector);

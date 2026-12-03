@@ -1,13 +1,6 @@
 /**
- * Position Data Web Worker
- *
- * Handles heavy computation off the main thread:
- * - Running distance calculation
- * - Heatmap / movement point generation
- * - CSV export generation
- *
- * Communication via postMessage. Each request carries a unique `id`
- * so the main thread can match responses to promises.
+ * Position-data Web Worker: running distance, heatmap / movement points and CSV export off the main thread.
+ * Responses are matched to requests by `id`.
  */
 
 // ── Sport-zone containment ───────────────────────────────────────────────────

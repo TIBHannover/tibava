@@ -1,10 +1,5 @@
-"""Projection between the video and the pitch through a calibration: its homography (relative undistorted video
-coordinates -> relative pitch coordinates, ``CalibrationAssets.homography_matrix``) and lens
-(``CalibrationAssets.lens_intrinsics``, see ``utils/lens.py``). The frontend renders the results and does no
-geometry of its own.
-
-Points that can't be mapped come back as NaN: beyond the lens's valid range, behind the camera or beyond the
-horizon (pitch -> video), or outside the frame's content region, where the lens isn't defined.
+"""Projection between the video and the pitch through a calibration's homography and lens; unmappable points
+are NaN. See docs/components/backend/calibration.md (Projection).
 """
 from typing import Dict, List, Optional, Sequence
 

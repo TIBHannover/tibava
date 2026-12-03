@@ -59,25 +59,7 @@ class ObjectTracker(
     requires=requires,
     provides=provides
 ):
-    """ Detectors -> player tracker + ball tracker -> tracklets, in stages:
-
-    1. Detection over the decoded video: the (player) detector, and the optional ball detector, a second
-       detector instance with its own parameters (``ball_detector`` / ``ball_detector_params``); either can run
-       sliced (``sahi``, SAHI-style tiles, ``detector/slicing.py``);
-    2. Routing by ``output_class_mapping``: the ``entity_type: ball`` classes never reach the player tracker. 
-       The ball candidates come from the ball detector when it runs (the player detector's ball class is dropped),
-       else from the player detector;
-    3. Player tracking (``tracker``: ``bytetrack`` | ``deep_eiou``), frame by frame inside the detection loop
-       with the frame's pixels (appearance embeddings), then ``Tracker.finalize`` once over the whole clip
-       (GTA-Link, optionally cutting the tracklets at crossings and re-linking the pieces; interpolation);
-    4. Per-track class votes (``TrackClassMapper``) give each track its default team;
-    5. Ball tracking (``ball_tracker``: ``kalman``) over the whole clip, with the player tracks as kick hints;
-       without a ball tracker, or below its ``min_fps``, the candidates are written untracked. For the ball
-       tracker the camera motion is estimated in the detection loop (``camera_motion_params``,
-       ``tracker/camera_motion.py``, the player detector's boxes masked) and compensated if the camera moves;
-    6. Output: player tracks, the ball (entity id 0, team ``BALL``), and in detection-only runs (no tracker)
-       the other detections untracked (entity id 0).
-    """
+    """Detectors -> player tracker + ball tracker -> tracklets. The stages: docs/components/inference/tracking.md (Object tracker)."""
 
     def __init__(self, config=None, **kwargs):
         super().__init__(config, **kwargs)
@@ -133,7 +115,6 @@ class ObjectTracker(
         }
 
         # -------> decode video and pass it to detector
-        # TODO: Implement VideoBatcher for more efficient mini-batch processing.
         batch_size = parameters["detector_params"]["batch_size"]
 
         fps = parameters["fps"]
@@ -310,7 +291,6 @@ class ObjectTracker(
         # -------> output: same entity scheme as after an edit in the bbox editor
         entity_meta = compute_bboxes_meta(tracklets)
         meta_dict = {
-            # TODO: This is specific to team-based sports, need a generic solution at some point...!
             "team_ids": DEFAULT_TEAM_META,
             "player_ids": entity_meta["player_ids"],
             "ref_ids": entity_meta["ref_ids"],

@@ -9,13 +9,8 @@ _REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
 
 
 class RequestIdMiddleware:
-    """Binds a request ID to every log line of the request and returns it as X-Request-ID.
-
-    The ID comes from the incoming X-Request-ID header when it looks like one, otherwise it
-    is generated. Celery tasks enqueued during the request carry it on (sportvid/celery.py),
-    so `grep request_id=<id>` finds an upload together with its conversion. Lines of a
-    streamed response (SSE) are written after this returns and don't carry it.
-    """
+    """Binds a request ID (incoming X-Request-ID or a new one) to every log line of the request and returns it
+    as X-Request-ID. See docs/components/backend/api-and-logging.md (Request IDs)."""
 
     def __init__(self, get_response):
         self.get_response = get_response

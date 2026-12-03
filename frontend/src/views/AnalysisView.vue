@@ -153,14 +153,6 @@ import VideoPlayer from "@/components/analysis-view/cards/VideoPlayer.vue";
 import TabWindowCalibration from "@/components/calibration-asset/CalibrationAsset.vue";
 import ModalObjectOverlay from "@/components/calibration-asset/ModalObjectOverlay.vue";
 import DashboardGrid from "@/components/analysis-view/dashboard/DashboardGrid.vue";
-// import TranscriptOverview from "@/components/TranscriptOverview.vue";
-// import CurrentEntitiesOverView from "@/components/CurrentEntitiesOverView.vue";
-// import ModalTimelineSegmentAnnotate from "@/components/ModalTimelineSegmentAnnotate.vue";
-// import ShotsOverview from "@/components/ShotsOverview.vue";
-// import WordcloudCard from "@/components/WordcloudCard.vue";
-// import VisualizationMenu from "@/components/VisualizationMenu.vue";
-// import PersonGraph from "@/components/PersonGraph.vue";
-// import ClusterTimelineItemOverview from "@/components/ClusterTimelineItemOverview.vue";
 
 const route = useRoute();
 const { t } = useI18n();
@@ -249,12 +241,7 @@ onMounted(async () => {
   try {
     await fetchData({ addResults: true });
     topViewStore.setSportFromVideo(playerStore.video?.sport);
-    // Re-fetch the previously selected position/KPI data after a reload (id is
-    // persisted in sessionStorage — see position_data.js). Deliberately not
-    // awaited: it re-runs the same chunked backend load a manual selection
-    // would, so it can take a while on a big dataset, and the KPI/Heatmap tabs
-    // already show their own progress spinner (posdataWorkerStore.isLoading)
-    // while it's in flight instead of blocking the rest of the page.
+    // Re-fetch the persisted position/KPI selection after a reload; not awaited (the tabs show their own spinner).
     positionDataStore.restoreFromCache();
   } catch (error) {
   } finally {
@@ -321,16 +308,6 @@ const selectedPlaceClustering = computed({
   },
 });
 
-// const selectedTimelineProxy = ref(null);
-// const selectedTimeline = computed({
-//   get() {
-//     return selectedTimelineProxy === null ? timelines.value[0] : selectedTimelineProxy;
-//   },
-//   set(val) {
-//     selectedTimelineProxy = val;
-//   },
-// });
-
 // Plugin run updates (status, progress, freshly loaded results) arrive over the live
 // event stream now -- see stores/event_stream.js and pluginRunStore.applyRunEvent.
 
@@ -340,117 +317,6 @@ const onAnnotateSegment = () => {
     annotationDialog.show = true;
   }
 };
-
-// const onKeyDown = (event) => {
-//   const lastSelectedTimeline = timelineStore.lastSelected;
-//   const lastSelectedTimelineSegment = timelineSegmentStore.lastSelected;
-
-//   if (!lastSelectedTimeline) {
-//     if (
-//       ["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(event.key)
-//     ) {
-//       const selectedTimeline = timelineStore.getNext(null);
-//       if (selectedTimeline) {
-//         timelineStore.addToSelection(selectedTimeline.id);
-//         const timelineSegments = timelineSegmentStore.forTimeline(
-//           selectedTimeline.id
-//         );
-//         if (timelineSegments.length > 0) {
-//           const selectedTimelineSegment = timelineSegments[0];
-//           timelineSegmentStore.addToSelection(selectedTimelineSegment.id);
-//         }
-//       }
-//       return;
-//     }
-//   }
-
-//   if (event.key === "ArrowDown") {
-//     const nextTimeline = timelineStore.getNext(lastSelectedTimeline?.id);
-//     if (nextTimeline) {
-//       if (!event.ctrlKey) {
-//         timelineStore.clearSelection();
-//         timelineSegmentStore.clearSelection();
-//       }
-//       timelineStore.addToSelection(nextTimeline.id);
-//       const timelineSegments = timelineSegmentStore.forTimeline(
-//         nextTimeline.id
-//       );
-//       if (timelineSegments.length > 0) {
-//         timelineSegmentStore.addToSelection(timelineSegments[0].id);
-//       }
-//       event.preventDefault();
-//     }
-//   } else if (event.key === "ArrowUp") {
-//     const nextTimeline = timelineStore.getPrevious(lastSelectedTimeline?.id);
-//     if (nextTimeline) {
-//       if (!event.ctrlKey) {
-//         timelineStore.clearSelection();
-//         timelineSegmentStore.clearSelection();
-//       }
-//       timelineStore.addToSelection(nextTimeline.id);
-//       const timelineSegments = timelineSegmentStore.forTimeline(
-//         nextTimeline.id
-//       );
-//       if (timelineSegments.length > 0) {
-//         timelineSegmentStore.addToSelection(timelineSegments[0].id);
-//       }
-//       event.preventDefault();
-//     }
-//   } else if (event.key === "ArrowLeft") {
-//     if (lastSelectedTimelineSegment) {
-//       const nextTimelineSegment =
-//         timelineSegmentStore.getPreviousOnTimeline(
-//           lastSelectedTimelineSegment.id
-//         );
-//       if (nextTimelineSegment) {
-//         playerStore.setTargetTime(nextTimelineSegment.start);
-//         if (!event.ctrlKey) {
-//           timelineSegmentStore.clearSelection();
-//         }
-//         timelineSegmentStore.addToSelection(nextTimelineSegment.id);
-//         event.preventDefault();
-//       }
-//     }
-//   } else if (event.key === "ArrowRight") {
-//     if (lastSelectedTimelineSegment) {
-//       const nextTimelineSegment =
-//         timelineSegmentStore.getNextOnTimeline(lastSelectedTimelineSegment.id);
-//       if (nextTimelineSegment) {
-//         playerStore.setTargetTime(nextTimelineSegment.start);
-//         if (!event.ctrlKey) {
-//           timelineSegmentStore.clearSelection();
-//         }
-//         timelineSegmentStore.addToSelection(nextTimelineSegment.id);
-//         event.preventDefault();
-//       }
-//     }
-//   } else if (event.key === "Enter") {
-//     onAnnotateSegment();
-//     event.preventDefault();
-//   }
-
-//   const keys = [];
-//   if (event.ctrlKey) keys.push("ctrl");
-//   if (event.shiftKey) keys.push("shift");
-//   if (event.key.length === 1) keys.push(event.key.toLowerCase());
-
-//   const keysString = Keyboard.generateKeysString(keys);
-//   const shortcuts = shortcutStore.getByKeys(keysString);
-
-//   if (shortcuts.length > 0) {
-//     shortcuts.forEach((shortcut) => {
-//       const annotationShortcut = annotationShortcutStore.forShortcut(
-//         shortcut.id
-//       );
-//       if (annotationShortcut && lastSelectedTimelineSegment) {
-//         timelineSegmentStore.toggle({
-//           timelineSegmentId: lastSelectedTimelineSegment.id,
-//           annotationId: annotationShortcut.annotation_id,
-//         });
-//       }
-//     });
-//   }
-// };
 
 const showCalibrationAssetActionSnackbar = ref(false);
 const calibrationAssetActionMessage = ref("");

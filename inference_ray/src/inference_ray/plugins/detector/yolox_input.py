@@ -1,17 +1,4 @@
-"""Input conventions of YOLOX checkpoints.
-
-    legacy:  RGB, /255, ImageNet mean/std  - YOLOX 0.0.1 release, ByteTrack / MixSort / SportsMOT weights
-    bgr255:  BGR, 0-255                    - YOLOX 0.1.1rc0 release, the SoccerNet fine-tunes
-
-A checkpoint fed the other convention does not fail: it yields hundreds of low-score boxes per frame. The
-convention a checkpoint was trained with can be read from its stem BatchNorm: running_var holds the variance of
-the stem conv output on the training data, ~(255 * std)^2 ~ 3400x larger for 0-255 input (``input_format``).
-A legacy checkpoint can be converted by folding the normalisation into the stem conv and BatchNorm; such a
-converter tags it ``input_format: bgr255``, and the tag takes precedence.
-
-The architecture is read from the state dict as well (``architecture``): the stem width, the number of CSP
-blocks in ``dark2`` (depth) and the classifier's output channels (number of classes).
-"""
+"""Input conventions of YOLOX checkpoints (legacy / bgr255), read from the checkpoint. See docs/components/inference/detection.md (YOLOX input conventions)."""
 from typing import Dict, Tuple
 
 import torch

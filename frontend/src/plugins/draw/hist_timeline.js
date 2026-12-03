@@ -75,20 +75,6 @@ export class HistTimeline extends Timeline {
         // console.log(bt)
 
         const sprite = new PIXI.Sprite(bt);
-        // console.log(sprite)
-        // console.log(data)
-        // times.forEach((t, i) => {
-        //     hist[i].forEach((v, j) => {
-        //         const num_hist = hist[i].length;
-        //         const startY = this.pHeight * (j / num_hist);
-        //         const stopY = this.pHeight * ((j + 1) / num_hist);
-        //         let color = scalarToHex(hist[i][j], false, this.pColormap);
-        //         colorRects.beginFill(color);
-        //         colorRects.drawRect(r * (t + this.pData.delta_time), startY, r * t, stopY);
-        //     });
-        // });
-
-        // this.pRenderer.render(colorRects, rt);
         return sprite;
     }
 

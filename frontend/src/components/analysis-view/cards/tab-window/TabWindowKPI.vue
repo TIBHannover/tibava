@@ -880,11 +880,7 @@ const toggleKpiFullscreen = () => {
   }
 };
 const onFullscreenChange = () => {
-  // Guard on fullscreenElement being non-null first: whichever of the two roots isn't
-  // currently mounted (viewMode is mutually exclusive) holds .value === null, and
-  // "fullscreenchange" is a document-wide event — it also fires when some *other* card
-  // (video, top view, ...) exits fullscreen, at which point fullscreenElement is null too.
-  // Without this guard that null === null false-positives isKpiFullscreen to true.
+  // fullscreenchange is document-wide: require a non-null fullscreenElement, or null === null matches.
   isKpiFullscreen.value =
     !!document.fullscreenElement &&
     (document.fullscreenElement === kpiTableFullscreenRoot.value ||

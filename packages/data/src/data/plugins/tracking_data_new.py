@@ -106,18 +106,6 @@ class TrackingData(Data):
         """
         self.content = content.encode(encoding)
 
-    # def extract_all(self, data_manager: DataManager) -> None:
-    #     td_id = self.id
-    #     # td_ext = self.ext or 'bin'
-    #     # output_path = data_manager._create_file_path(td_id, td_ext) # (self.data_dir, data_id, ext)
-        
-    #     output_path = data_manager._create_data_path(td_id) # (self.data_dir, data_id, "zip")
-    #     with zipfile.ZipFile(output_path, "w") as z:
-    #         with self.fs.open_file(file) as f_in, z.open(file, "w") as f_out
-    #             chunk = f_in.read(1024)
-    #             if not chunk: break
-    #             f_out.write(chunk)
-    
     def open_file(self, mode="r"):
         assert self.check_fs(), "No fs registered"
         return self.fs.open_file(f"tracking_data.{self.ext}", mode)
@@ -142,10 +130,3 @@ class TrackingData(Data):
         
         self.content = b''.join(chunks)
         
-        # self.ext = first_pkg
-        # self.filename = filename
-
-        # with self.open_file("w") as f:
-        #     f.write(first_pkg.data_encoded)
-        #     for x in data_stream:
-        #         f.write(x.data_encoded)

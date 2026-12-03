@@ -43,20 +43,9 @@ class OSNetReID(
     requires=requires,
     provides=provides
 ):
-    """ Global identities for the player tracks:
+    """Global identities for the player tracks from torchreid embeddings (docs/components/inference/reid-and-teams.md, OSNet ReID).
 
-    1. per decoded frame the player boxes of the tracklets (entity id 0, the ball and untracked detections, and the
-       ball rows are left out);
-    2. crops by ``roi_align`` (bilinear, ``crop_size_x`` x ``crop_size_y``), embedded by a torchreid model loaded
-       strictly from the allowlisted checkpoint. Boxes below ``min_box_w`` x ``min_box_h`` px abstain: their
-       embedding is zero, so they never match a prototype;
-    3. ``gallery_mode: protos``: the prototype gallery with the global-id lifecycle (``GlobalIDManager``: active ->
-       lost after ``active_ttl`` unseen frames -> retired after ``lost_ttl``; re-entry matches, spatial gate,
-       ``keep_tracker_binding``), or ``tracks``: a plain gallery.
-
-    Output: ``mapping = {frame_time_ms: {track_id: global_id}}`` (the frontend's ``mergeReid`` reads it), and per
-    frame the arrays ``tracks`` (the player rows), ``reid_ids`` (int64) and ``features``.
-    """
+    Output: ``mapping = {frame_time_ms: {track_id: global_id}}``, and per frame ``tracks``, ``reid_ids``, ``features``."""
 
     def __init__(self, config=None, **kwargs):
         super().__init__(config, **kwargs)

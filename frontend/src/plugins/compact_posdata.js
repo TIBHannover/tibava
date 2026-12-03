@@ -1,17 +1,5 @@
 /**
- * CompactPositionData - Column-oriented TypedArray storage for position data.
- *
- * Reduces memory from ~300-500MB (nested JS objects for 135k frames) to ~45MB
- * by storing player data in contiguous typed arrays instead of per-frame arrays
- * of boxed JS numbers.
- *
- * Data layout:
- *   timestamps[i]  = millisecond timestamp of frame i
- *   frameOffsets[i] = start index in player arrays for frame i
- *   frameOffsets[i+1] - frameOffsets[i] = number of players in frame i
- *
- *   playerIds[offset], teamIds[offset], gameSections[offset],
- *   xCoords[offset], yCoords[offset] = data for one player entry
+ * CompactPositionData: column-oriented TypedArray storage for position data (docs/components/frontend/data-stores.md, Compact position data).
  */
 
 export class CompactPositionData {

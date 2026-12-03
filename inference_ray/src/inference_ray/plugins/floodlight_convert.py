@@ -58,9 +58,6 @@ class FloodlightConvert(
             read_position_data_csv
         )
         from floodlight.io.dfl import (
-            # read_event_data_xml,
-            # read_teamsheets_from_mat_info_xml,
-            # read_pitch_from_mat_info_xml,
             read_position_data_xml
         )
 
@@ -91,13 +88,6 @@ class FloodlightConvert(
                             with meta_data.open_file() as m_data:
                                 with tempfile.NamedTemporaryFile(mode='w+b', suffix='.xml') as tmp_meta:
                                     tmp_meta.write(m_data.read())
-                                    # NOTE: returns: Tuple[
-                                        # Dict[str, Dict[str, XY]],
-                                        # Dict[str, Code],
-                                        # Dict[str, Code],
-                                        # Dict[str, Teamsheet],
-                                        # Pitch
-                                    # ]
                                     data, po, bs, ts, pitch = read_position_data_xml(tmp_data.name, tmp_meta.name)
                                     logging.error(f'{type(data)} - {type(po)} - {type(bs)} - {type(ts)} - {type(pitch)}')
                                     # pID_dict, no_frames, framerate, t_null = get_meta_data(m_data, parameters["delimiter"])
@@ -111,7 +101,6 @@ class FloodlightConvert(
                                     logging.error(sampled_data)
         # ----------------- COMPUTE
         self.update_callbacks(callbacks, progress=0.4)  # position data parsed
-        # TODO: KPI computation
         xy_pos = sampled_data
         meta_data = {"some_meta_data": 1337}
         DistMod = DistanceModel()
@@ -136,7 +125,6 @@ class FloodlightConvert(
             kpi_dict[f'metabolic_power_{half}_{team}'] = np.array(MetPowMod.metabolic_power())
             kpi_dict[f'centroid_{half}_{team}'] = CentMod.centroid().xy
         # ----------------- OUTPUT
-        # TODO: specify output type based on what you need, see "packages/data/src/data/plugins/tracking_data.py"
         with data_manager.create_data("FloodlightData") as fl_data:
             fl_data.name = "fl_data"
             fl_data.tracking_data_id = parameters.get('tracking_data_id')

@@ -727,11 +727,7 @@ const noBboxData = computed(
   () => !bboxesStore.bboxDataActive || Object.keys(bboxesStore.bboxDataActive).length === 0
 );
 
-// Toggle bar for visible entity kinds + individual entity toggling on the video overlay.
-// Roster (topViewStore.precomputed*List) is the shared entity list also used by TopView's
-// own toggle-entities overlay, but the selection itself (includedEntities) and the kind
-// filter (bboxesStore.visibleEntityKinds) are this card's own — see the comment on
-// bboxesStore.showPlayerId for why video/top-view are kept independent here.
+// Entity-kind toggle bar and per-entity toggles; the selection is this card's own, independent of TopView.
 const ENTITY_KINDS = [
   { key: "player", labelKey: "position_data.entity_kind.player" },
   { key: "ref", labelKey: "position_data.entity_kind.ref" },
@@ -739,14 +735,7 @@ const ENTITY_KINDS = [
   { key: "rest", labelKey: "position_data.entity_kind.rest" },
 ];
 
-// Entity-inclusion keys are namespaced by *kind* (ball / ref / player), not by the exact
-// team_id -- team_id 1 (rest) and 3+ (actual teams) all share the same person/"player_ids"
-// id space on the backend (see _compute_meta_data's comment in bounding_boxes.py), so a
-// player's key must stay stable across a team re-assignment. Without this, a per-frame team
-// edit (the "Bbox" tab in ModalBboxUpdate.vue, which only touches one frame) makes that
-// frame's box carry a team_id the aggregate-built includedEntities set never learned about
-// (precomputedPlayerList is one team_id per player for the *whole* video), so the edited
-// frame's box would silently disappear from visibleBboxPositions below.
+// Inclusion keys are namespaced by kind (ball / ref / player), not team_id (docs/components/frontend/analysis-view.md, Entity overlays).
 const _entityInclusionKey = (teamId, playerId) => {
   const tid = Number(teamId);
   const kind = tid === 0 ? "ball" : tid === 2 ? "ref" : "player";
@@ -1037,14 +1026,7 @@ const onSpeedChange = (idx) => {
   }
 };
 
-// Picture-in-picture (see usePictureInPicture): isPip/pipPanelStyle drive the
-// floating panel, videoSize is what all overlays (bbox ellipses, calibration
-// markers) read for their own pixel positioning -- it mirrors the shared
-// videoStore.videoSize (also read by other cards, e.g. to match their own
-// layout to the video) normally, but while in PiP falls back to the
-// panel-local pip.contentSize instead, so resizing the floating panel never
-// leaks into that shared value. See updateVideoSize below for the other
-// half of that: it only writes to the store while docked.
+// PiP: videoSize follows the floating panel, else the shared store (docs/components/frontend/analysis-view.md, Picture-in-picture).
 const pip = usePictureInPicture({ onResize: () => updateVideoSize() });
 const isPip = pip.isPip;
 const lastCardVideoHeight = pip.lastCardContentHeight;
@@ -1162,22 +1144,6 @@ const onFullscreenChange = async () => {
     }
   }
 };
-// const toggleVideoFullscreen = () => {
-//   const div = videoDiv.value;
-//   if (!document.fullscreenElement) {
-//     div.requestFullscreen?.();
-//   } else {
-//     document.exitFullscreen?.();
-//   }
-// };
-// const onFullscreenChange = () => {
-//   const isVideoFullscreenPrev = isVideoFullscreen.value;
-//   isVideoFullscreen.value = document.fullscreenElement === videoDiv.value;
-
-//   if (isVideoFullscreenPrev === true || isVideoFullscreen.value === true) {
-//     updateVideoSize();
-//   }
-// };
 onMounted(() => {
   document.addEventListener("fullscreenchange", onFullscreenChange);
 });
@@ -1211,18 +1177,7 @@ const getBBoxRectStyle = (position) => {
   };
 };
 
-// Ellipse arc under the player, SoccerNet-style opening (-45°..235°, gap left
-// at the top so the player isn't cut through by the line). Geometry is
-// entirely intrinsic to the box's own w/h — no position-dependent correction
-// term, which is what made the old formula drift for boxes high up in frame.
-//
-// - rx = full box width (ellipse is 2x as wide as the box), so limbs poking
-//   past a tight bounding box still end up inside the ellipse.
-// - sideHeight fixes where the ellipse's widest points (left/right) sit,
-//   relative to the box's own height.
-// - bellyDrop makes the ellipse rounder: the belly radius (ry) is bigger than
-//   sideHeight, so the bottom bulges a bit further down past the box's bottom
-//   edge, while cy (derived from sideHeight, not ry) keeps the sides fixed.
+// Ellipse arc under the player (-45°..235°), sized from the box alone (docs/components/frontend/analysis-view.md, Player ellipse).
 const getEllipseSvg = (position) => {
   const x = position[5];
   const y = position[6];
@@ -1259,12 +1214,7 @@ const getEllipseSvg = (position) => {
 
   const arcPath = `M ${sx},${sy} A ${rx} ${ry} 0 1 1 ${ex},${ey}`;
 
-  // Player-id label: anchored to the ellipse's actual lowest rendered point
-  // (box bottom + bellyDrop), not to the plain box bottom — otherwise a fixed
-  // offset from the box edge either overlaps the ellipse on tall boxes (where
-  // bellyDrop is large) or leaves an oversized gap on tiny boxes (where
-  // bellyDrop is a couple of px). labelGap is then a genuinely constant,
-  // absolute pixel distance below the ellipse, regardless of box size.
+  // Label at a constant gap below the ellipse's lowest point (box bottom + bellyDrop).
   const labelGap = 2;
   const labelHeight = 16; // rough rendered height of the 0.8rem number
 
@@ -1296,28 +1246,6 @@ const getEllipseSvg = (position) => {
     labelStyle,
   };
 };
-
-// function tarGzUrlToMp4Url(tarUrl) {
-//   const url = new URL(tarUrl);
-
-//   const parts = url.pathname.split("/");
-//   const fileName = parts.pop();
-//   const mp4Name = fileName.replace(/\.tar\.gz$/, ".mp4");
-
-//   parts.push(mp4Name);
-//   url.pathname = parts.join("/");
-
-//   return url.toString();
-// }
-// watch(
-//   () => playerStore.videoUrl,
-//   (url) => {
-//     if (!url || !videoElement.value) return;
-//     const video = videoElement.value;
-
-//     video.src = tarGzUrlToMp4Url(url);
-//   }
-// );
 
 let hls = null;
 function tarGzUrlToHlsUrl(tarUrl) {

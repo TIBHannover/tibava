@@ -1,35 +1,4 @@
-"""
-Camera motion between consecutive frames, estimated from the video and consumed by trackers.
-
-Per frame t a homography ``rel[t]`` maps frame t pixels to frame t-1 pixels (``rel[0]`` = identity); ``ok[t]``
-says whether that step was estimated or is a guess (a failed estimate, e.g. at a scene cut). Trackers warp their
-state step by step (``step``) and map positions between two frames only across a short gap (``between``), so
-estimation errors do not pile up in one global plane. Only a whole-clip rule such as the ball tracker's decoy
-tracklets needs a common plane (``to_mosaic``: frame 0).
-
-Estimation (``StepEstimator``, one frame at a time; ``CameraMotionEstimator`` wraps it for the object tracker):
-
-* **Point pairs** from the background of the two frames. ``features``: ``klt`` (default) tracks Shi-Tomasi corners
-  of frame t-1 into frame t with pyramidal Lucas-Kanade optical flow and keeps a corner only if tracking it back
-  lands within ``fb_px`` of where it started; ``orb`` matches ORB descriptors with Lowe's ratio test. The
-  detections of each frame (grown by ``box_margin``) are masked out, since players and the ball move on their own.
-* **Model**, fitted with RANSAC. ``model="auto"`` (default) fits a similarity (pan, tilt, zoom, roll) and a
-  homography and keeps the homography only if it explains clearly more pairs (``auto_margin``). ``homography``,
-  ``affine`` and ``similarity`` force one model (the first two fall back to a similarity). For a planar scene (the
-  pitch) or a camera that only rotates and zooms, one homography is exact for the whole image.
-* **Plausibility.** A step is accepted only with enough inliers (``min_inliers`` and ``min_inlier_share`` of the
-  pairs), the image corners moving by at most ``max_step`` of the image diagonal, a scale change of at most
-  ``max_scale_step`` and no fold.
-* **Failures.** If no model is accepted, the previous step is repeated once (a pan continues), else identity.
-  These steps are flagged (``ok`` False) so a tracker can widen its position uncertainty there.
-* **Fixed or moving.** ``mode``: ``auto`` (default) passes the motion on only if at least ``moving_share`` of the
-  steps move the image corners by more than ``static_px``, so a fixed camera gives the same result as no
-  estimation; ``on`` always passes it; ``off`` skips the estimation.
-
-Per-frame limits (``static_px``, ``max_step``, ``max_scale_step``) are given at 30 fps and scaled to the decoding
-rate. Known limits: on-screen overlays (score bug, logos) that are numerous enough pull a step towards identity; a
-non-planar background (stands) seen from a translating camera is only approximated by a homography.
-"""
+"""Camera motion between consecutive frames, estimated from the video for the trackers. See docs/components/inference/tracking.md (Camera motion)."""
 
 import logging
 from typing import Any, Dict, List, Mapping, Optional

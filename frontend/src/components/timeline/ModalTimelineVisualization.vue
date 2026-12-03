@@ -175,7 +175,6 @@ export default {
           ];
 
           var visualization_lut = { SCALAR_LINE: 0, SCALAR_COLOR: 1 };
-          // TODO other data types
 
           // preselect button with current visualization option
           if (this.visualization in visualization_lut) {

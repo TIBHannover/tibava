@@ -1,14 +1,4 @@
-"""Files uploaded with a plugin run (plugin/run/new, `file_<name>` fields).
-
-They are kept on the backend's data volume (DATA_CACHE_ROOT), which the Celery workers mount
-too and nginx does not serve. /tmp would not do: it is a tmpfs per container, so the worker
-that runs the task cannot see the backend's files there.
-
-The view stores {"value": original name, "path": ...} per field in parameters["_files"],
-which it always sets itself, so a client cannot choose a path. A task reads an upload with
-uploaded_file_path(); run_plugin removes the folder when the run is over, and the scheduled
-cleanup (backend/cleanup.py) removes what a crashed worker left behind.
-"""
+"""Files uploaded with a plugin run (plugin/run/new, ``file_<name>`` fields). See docs/components/backend/plugin-runs.md (Uploaded files)."""
 import logging
 import os
 import shutil

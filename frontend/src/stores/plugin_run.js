@@ -11,11 +11,7 @@ import { useTimelineSegmentStore } from "@/stores/timeline_segment";
 import { useTimelineSegmentAnnotationStore } from "@/stores/timeline_segment_annotation";
 import { useClusterTimelineItemStore } from "@/stores/cluster_timeline_item";
 
-// Runs the backend starts on its own after every upload (tasks/convert_video.py) and that can't be
-// started by hand: "thumbnail" (gallery cover image, see VideoView.vue) and
-// "camera_motion_classification" (fills video.camera_motion, see calibrationParams in
-// usePluginParams.js). Not user-facing work, so they stay out of the status list, its delete
-// pickers, the running-plugins badge and the video card's plugin batch bar.
+// Automatic runs the user can't start (thumbnail, camera_motion_classification): hidden from status lists, pickers and badges.
 export const INTERNAL_PLUGIN_TYPES = ["thumbnail", "camera_motion_classification"];
 export const isInternalPluginRun = (run) => INTERNAL_PLUGIN_TYPES.includes(run?.type);
 
@@ -38,11 +34,7 @@ export const usePluginRunStore = defineStore("pluginRun", () => {
   // watcher outside was silently watching `undefined`.
   const pluginInProgress = computed(() => all.value.some((e) => isActive(e)));
 
-  // The batch of runs currently being worked on, per video. A run joins when it is
-  // first seen in flight and stays in the batch once it finishes, so the video card's
-  // progress bar runs cleanly through to 100% instead of jumping back whenever one run
-  // drops out. Runs from an earlier visit were never observed active, so they are never
-  // counted -- yesterday's plugin doesn't dilute what you just started.
+  // Per-video batch: a run joins when first seen in flight and stays after it finishes, so progress runs to 100 %.
   const activeBatches = reactive({});
 
   const trackBatch = (run) => {

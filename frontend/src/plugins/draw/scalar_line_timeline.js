@@ -38,42 +38,6 @@ export class ScalarLineTimeline extends Timeline {
     this.scaleContainer();
   }
 
-  // renderGraph() {
-  //   const renderWidth = this.pResolution;
-  //   const r = renderWidth / this.pDuration;
-
-  //   const rt = new PIXI.RenderTexture({
-  //     width: renderWidth,
-  //     height: this.pHeight,
-  //     // PIXI.SCALE_MODES.NEAREST,
-  //     scaleMode: PIXI.linear,
-
-  //     resolution: 1,
-  //   });
-
-  //   const sprite = new PIXI.Sprite(rt);
-
-  //   const path = new PIXI.Graphics().setStrokeStyle(1, 0xae1313, 1);
-
-  //   const targetSize = this.pOversampling * this.pResolution;
-  //   const y = resampleApprox({ data: this.pData.y, targetSize: targetSize });
-  //   const times = resampleApprox({ data: this.pData.time, targetSize: targetSize });
-
-  //   (this.pData.delta_time * this.pData.time.length) / times.length;
-  //   times.forEach((t, i) => {
-  //     if (i == 0) {
-  //       path.moveTo(r * t, this.pHeight - y[i] * this.pHeight);
-  //     }
-  //     path.lineTo(r * t, this.pHeight - y[i] * this.pHeight);
-  //   });
-
-  //   this.pRenderer.render({
-  //     container: path,
-  //     target: rt,
-  //   });
-  //   return sprite;
-  // }
-
   renderGraph() {
     if (!this.pRenderer) {
       console.error("Renderer is not initialized");
@@ -136,12 +100,3 @@ export class ScalarLineTimeline extends Timeline {
     }
   }
 }
-
-// scaleContainer() {
-//   if (this.path) {
-//     const width = this.timeToX(this.pDuration) - this.timeToX(0);
-//     const x = this.timeToX(0);
-//     this.path.x = x;
-//     this.path.width = width;
-//   }
-// }

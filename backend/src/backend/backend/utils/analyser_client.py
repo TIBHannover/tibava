@@ -240,9 +240,7 @@ class TaskAnalyserClient(AnalyserClient):
                     if status is not None:
                         update_fields["status"] = status
 
-                    # TODO: prevents regressions if a task uses multiple analyser calls with different progress_range, later phases may be suppressed
-                    # --> if tasks start using multiple analyser phases, add a phase/sequence field to PluginRun and enforce monotonic progress per phase instead of globally. 
-                    # maps analyser progress into the task's progress and persist it into the DB
+                    # analyser progress mapped into the task's progress range and persisted
                     progress = map_analyser_progress(result.progress, progress_range)
                     if progress is not None and progress > (plugin_run_db.progress or 0.0):
                         update_fields["progress"] = progress
