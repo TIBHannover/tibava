@@ -107,31 +107,35 @@
                       style="padding-bottom: 2em"
                       v-html="selected.description"
                     ></div>
-                    <Parameters
-                      :parameters="selected.parameters"
-                      :videoIds="videoIds"
-                    >
-                    </Parameters>
-                    <v-expansion-panels
-                      v-if="
-                        selected.optional_parameters &&
-                        selected.optional_parameters.length > 0
-                      "
-                    >
-                      <v-expansion-panel>
-                        <v-expansion-panel-header expand-icon="mdi-menu-down">
-                          Advanced Options
-                        </v-expansion-panel-header>
+                    <v-form ref="pluginForm" v-model="pluginFormValid">
+                      <Parameters
+                        :parameters="selected.parameters"
+                        :videoIds="videoIds"
+                        :requiredByDefault="true"
+                      >
+                      </Parameters>
+                      <v-expansion-panels
+                        v-if="
+                          selected.optional_parameters &&
+                          selected.optional_parameters.length > 0
+                        "
+                      >
+                        <v-expansion-panel>
+                          <v-expansion-panel-header expand-icon="mdi-menu-down">
+                            Advanced Options
+                          </v-expansion-panel-header>
 
-                        <v-expansion-panel-content>
-                          <Parameters
-                            :parameters="selected.optional_parameters"
-                            :videoIds="videoIds"
-                          >
-                          </Parameters>
-                        </v-expansion-panel-content>
-                      </v-expansion-panel>
-                    </v-expansion-panels>
+                          <v-expansion-panel-content>
+                            <Parameters
+                              :parameters="selected.optional_parameters"
+                              :videoIds="videoIds"
+                              :requiredByDefault="false"
+                            >
+                            </Parameters>
+                          </v-expansion-panel-content>
+                        </v-expansion-panel>
+                      </v-expansion-panels>
+                    </v-form>
                   </v-card-text>
                   <v-card-actions class="pt-0"> </v-card-actions>
                 </v-card>
@@ -156,7 +160,7 @@
         <v-btn
           v-if="tab == 1"
           color="accent"
-          :disabled="!selected"
+          :disabled="!selected || !pluginFormValid"
           @click="
             runPlugin(
               selected.plugin,
@@ -184,6 +188,7 @@ export default {
     return {
       dialog: false,
       checkbox: false,
+      pluginFormValid: false,
       tab: null,
       open: [1, 2],
       search: null,
@@ -1964,6 +1969,9 @@ export default {
   },
   methods: {
     async runPlugin(plugin, parameters, optional_parameters) {
+      if (this.$refs.pluginForm && !this.$refs.pluginForm.validate()) {
+        return;
+      }
       parameters = parameters.concat(optional_parameters);
       parameters = parameters.map((e) => {
         if ("file" in e) {
@@ -2008,6 +2016,13 @@ export default {
     this.pluginStore.fetchAll();
   },
   watch: {
+    selected() {
+      this.$nextTick(() => {
+        if (this.$refs.pluginForm) {
+          this.$refs.pluginForm.validate();
+        }
+      });
+    },
     dialog(value) {
       if (value) {
         this.pluginStore.fetchAll();

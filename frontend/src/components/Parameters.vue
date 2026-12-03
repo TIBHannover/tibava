@@ -4,6 +4,7 @@
       <v-text-field
         v-model="parameter.value"
         :label="parameter.text"
+        :rules="getRules(parameter)"
         v-if="parameter.field == 'text_field'"
         :key="parameter.name"
       ></v-text-field>
@@ -12,6 +13,7 @@
         v-model="parameter.value"
         :items="parameter.items"
         :label="parameter.text"
+        :rules="getRules(parameter)"
         v-if="parameter.field == 'select_options'"
         :key="parameter.name"
       ></v-select>
@@ -21,6 +23,7 @@
         :items="shot_timelines"
         :label="parameter.text"
         :hint="parameter.hint"
+        :rules="getRules(parameter)"
         item-text="name"
         item-value="ids"
         v-if="parameter.field == 'select_timeline' && shot_timelines.length > 0"
@@ -33,6 +36,7 @@
         :items="scalar_timelines"
         :label="parameter.text"
         :hint="parameter.hint"
+        :rules="getRules(parameter)"
         item-text="name"
         item-value="ids"
         v-if="
@@ -49,6 +53,7 @@
         :items="scalar_timelines"
         :label="parameter.text"
         :hint="parameter.hint"
+        :rules="getRules(parameter)"
         item-text="name"
         item-value="ids"
         v-if="
@@ -118,6 +123,7 @@
           v-model="parameter.file"
           :label="parameter.text"
           :hint="parameter.hint"
+          :rules="getRules(parameter)"
           accept="image/jpeg, image/png, image/webp, .jpg, .jpeg, .png, .webp"
           persistent-hint
           filled
@@ -131,6 +137,7 @@
           v-model="parameter.file"
           :label="parameter.text"
           :hint="parameter.hint"
+          :rules="getRules(parameter)"
           accept="text/csv"
           persistent-hint
           filled
@@ -158,8 +165,36 @@ import { useTimelineStore } from "../store/timeline";
 import { usePluginRunResultStore } from "../store/plugin_run_result";
 
 export default {
-  props: ["parameters", "videoIds"],
+  props: {
+    parameters: { type: Array, default: () => [] },
+    videoIds: { type: Array, default: () => [] },
+    requiredByDefault: { type: Boolean, default: false },
+  },
   methods: {
+    isRequired(parameter) {
+      return parameter.required !== undefined
+        ? parameter.required
+        : this.requiredByDefault;
+    },
+    formatLabel(parameter) {
+      return this.isRequired(parameter)
+        ? `${parameter.text} *`
+        : parameter.text;
+    },
+    getRules(parameter) {
+      if (!this.isRequired(parameter)) return [];
+      return [
+        (v) => {
+          if (Array.isArray(v)) {
+            return v.length > 0 || "This field is required";
+          }
+          return (
+            (v !== null && v !== undefined && v !== "") ||
+            "This field is required"
+          );
+        },
+      ];
+    },
     groupTimelines(timelines) {
       let timelinesGroups = {};
       for (const timeline of timelines) {
