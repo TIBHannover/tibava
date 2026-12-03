@@ -8,6 +8,9 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
+# every upload is re-encoded to HLS by FFmpeg, so any container it reads works; keep in sync with ModalVideoUpload.vue
+VIDEO_EXTENSIONS = (".mp4", ".m4v", ".mov", ".mkv", ".webm", ".avi", ".mts", ".m2ts", ".ogv")
+
 
 def file_extension(filename, extensions=None):
     """The extension a file is stored under.

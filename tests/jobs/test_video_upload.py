@@ -59,7 +59,7 @@ def test_field_size_defaults_to_the_sport(client, alice, fields, expected):
 
 def test_upload_rejects_other_file_types(client, alice, enqueued_tasks):
     """Only the accepted container formats are stored; nothing is written and no storage is counted for the rest."""
-    r = upload(client, name="match.avi")
+    r = upload(client, name="match.wmv")
 
     assert r.json()["type"] == "wrong_file_extension"
     assert not Video.objects.exists()

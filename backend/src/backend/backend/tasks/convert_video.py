@@ -6,9 +6,10 @@ import time
 import tarfile
 import threading
 import logging
-import imageio
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
+import ffmpeg
 from celery import shared_task
 from django.conf import settings
 
@@ -232,18 +233,25 @@ def _manifest_references_segments(manifest: Path) -> tuple[Path, list[Path]]:
     return init_path, segments
 
 def _metadata(file_in: Path) -> tuple[float, float | None, Any]:
-    with imageio.get_reader(str(file_in)) as reader:
-        meta = reader.get_meta_data()
+    """fps, duration (ms) and displayed (width, height) of the first video stream, by ffprobe for any container."""
+    info = ffmpeg.probe(str(file_in), select_streams="v:0")
+    if not info.get("streams"):
+        raise RuntimeError(f"No video stream in {file_in}")
+    return _stream_metadata(info["streams"][0], info.get("format", {}))
 
-        fps = float(meta["fps"])
-        duration = meta.get("duration")
-        duration_ms = (
-            float(duration) * 1000.0
-            if duration is not None
-            else None
-        )
 
-        return fps, duration_ms, meta.get("size")
+def _stream_metadata(stream: dict, fmt: dict) -> tuple[float, float | None, Any]:
+    fps = next((float(Fraction(r)) for r in (stream.get("avg_frame_rate"), stream.get("r_frame_rate"))
+                if r and r != "0/0"), None)
+    if fps is None:
+        raise RuntimeError("Unknown frame rate")
+    duration = fmt.get("duration") or stream.get("duration")
+    size = (int(stream["width"]), int(stream["height"]))
+    rotation = next((d["rotation"] for d in stream.get("side_data_list", []) if "rotation" in d),
+                    stream.get("tags", {}).get("rotate", 0))
+    if abs(int(float(rotation))) % 180 == 90:  # FFmpeg auto-rotates on conversion
+        size = size[::-1]
+    return fps, float(duration) * 1000.0 if duration is not None else None, size
 
 # No time_limit here: the threads pool ignores it. ConversionWatchdog enforces HLS_CONVERSION_TIMEOUT.
 @shared_task(bind=True, queue="gpu")
@@ -316,7 +324,7 @@ def _convert_video_to_hls(video_id_hex, original_ext, analyzers, cancel_event, f
             # "sc_threshold": 0, # no unpredictable keyframe insertions
             # -------- output compat
             "bf": 0, # no B-frames
-            # "pix_fmt": "yuv420p", # pixel format of the output
+            "pix_fmt": "yuv420p", # 8-bit 4:2:0: what browsers play and NVENC H.264 takes (not 10-bit HEVC/HDR)
             "loglevel": "error"
         }
         

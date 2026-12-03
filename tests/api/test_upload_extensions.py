@@ -8,9 +8,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 
 from backend.models import TrackingData, Video
 from backend.utils import media_path_to_file
-from backend.utils.upload import file_extension
-
-VIDEO_FORMATS = (".mkv", ".mp4", ".ogv")
+from backend.utils.upload import VIDEO_EXTENSIONS as VIDEO_FORMATS, file_extension
 
 
 @pytest.mark.parametrize("name, expected", [
@@ -18,10 +16,14 @@ VIDEO_FORMATS = (".mkv", ".mp4", ".ogv")
     ("GX010001.MP4", ".mp4"),
     ("u17.final.mp4", ".mp4"),
     ("Spiel 2.5.2026.mkv", ".mkv"),
-    ("match.avi", None),
+    ("IMG_0042.MOV", ".mov"),
+    ("00012.MTS", ".mts"),
+    ("match.avi", ".avi"),
+    ("match.wmv", None),
+    ("match.mp4.txt", None),
     ("mp4", None),
     (".mp4", None),
-    ("match.mp4.avi", None),
+    ("match.mp4.avi", ".avi"),
 ])
 def test_file_extension_is_the_allowed_extension_the_name_ends_with(name, expected):
     """Matching ignores case and the dots before the extension; the result is lower case."""
@@ -39,14 +41,15 @@ def test_a_single_extension_given_as_a_string_is_matched_whole():
     assert file_extension("notes.EAF", ".eaf") == ".eaf"
 
 
-@pytest.mark.parametrize("name", ["GX010001.MP4", "u17.final.mp4"])
-def test_video_upload_accepts_camera_and_dotted_names(client, alice, enqueued_tasks, name):
+@pytest.mark.parametrize("name, ext", [("GX010001.MP4", ".mp4"), ("u17.final.mp4", ".mp4"), ("IMG_0042.MOV", ".mov"),
+                                       ("match.webm", ".webm")])
+def test_video_upload_accepts_camera_and_dotted_names(client, alice, enqueued_tasks, name, ext):
     """The video is stored and converted under the lower-case extension, whatever the name."""
     r = client.post("/video/upload", {"file": SimpleUploadedFile(name, b"\x00" * 100), "title": "match"})
 
     assert r.json()["status"] == "ok"
     video = Video.objects.get()
-    assert video.ext == ".mp4"
+    assert video.ext == ext
     with open(media_path_to_file(video.id.hex, video.ext), "rb") as f:
         assert f.read() == b"\x00" * 100
 

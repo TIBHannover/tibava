@@ -80,3 +80,4 @@ Done so far: lens profile picker (`LensProfileSelect.vue`, `ModalVideoLensProfil
 - [x] B5 `app.config.js` uses the same-origin `/api` and `/thumbnails` on every branch; `npm run serve` proxies them (`d8cafef8`, `8bfcb555`).
 - [x] B7 axios sends the CSRF token (`withXSRFToken: true`) (`e7834d1f`).
 - [x] Detector checkpoints: no change needed. The frontend sends no detector checkpoint, and the backend accepts only each detector's preset (`c98278c1`, ADR 0004).
+- [x] The upload dialog accepts the same video formats as the backend (`VIDEO_EXTENSIONS` in `ModalVideoUpload.vue`, file picker `accept`, en/de texts), not only `.mp4` (branch `fix/video-upload-formats`).

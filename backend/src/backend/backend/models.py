@@ -9,6 +9,7 @@ from django.db.models.signals import post_delete
 from django.dispatch import receiver
 
 from backend.utils import media_dir_to_file, media_path_to_file
+from backend.utils.upload import VIDEO_EXTENSIONS
 from backend.utils.color import rgb_to_hex, random_rgb
 from data import DataManager
 from .managers import SportVidUserManager
@@ -233,7 +234,7 @@ def delete_file(sender, instance, **kwargs):
     extensions = {instance.ext}
     if sender == Video:
         # the upload (original extension) and what the conversion made of it
-        extensions |= {".mp4", ".mkv", ".ogv", ".tar.gz", ".tar.gz.partial"}
+        extensions |= {*VIDEO_EXTENSIONS, ".tar.gz", ".tar.gz.partial"}
     for ext in extensions:
         if not ext:
             continue  # an empty extension would address the HLS folder, not a file

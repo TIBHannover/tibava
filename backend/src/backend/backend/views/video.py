@@ -21,6 +21,7 @@ from backend.utils.cancellation import active_plugin_runs, cancel_conversion, ca
 from utils.helper import remove_file, remove_dir
 from backend.tasks.convert_video import convert_video_to_hls
 from backend.utils.api import ApiView
+from backend.utils.upload import VIDEO_EXTENSIONS
 
 
 logger = logging.getLogger(__name__)
@@ -65,7 +66,7 @@ class VideoUpload(ApiView):
                     output_name=video_id,
                     file=request.FILES["file"],
                     max_size=request.user.max_video_size,
-                    extensions=(".mkv", ".mp4", ".ogv"),
+                    extensions=VIDEO_EXTENSIONS,
                 )
 
                 if download_result["status"] != "ok":
@@ -259,7 +260,7 @@ class VideoDelete(ApiView):
                 try:
                     output_dir = media_dir_to_file(video_id_hex)
                     remove_dir(f"{output_dir}{video_id_hex}")
-                    for ext in (video.ext, ".mp4", ".mkv", ".ogv"):
+                    for ext in (video.ext, *VIDEO_EXTENSIONS):
                         remove_file(media_path_to_file(video_id_hex, ext))
                 except Exception:
                     files_removed = False
