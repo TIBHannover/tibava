@@ -14,7 +14,7 @@ def unflat_dict(data_dict, parse_json=False):
             try:
                 data = json.loads(v)
                 data_dict_new[k] = data
-            except:
+            except Exception:
                 data_dict_new[k] = v
         data_dict = data_dict_new
     for k, v in data_dict.items():

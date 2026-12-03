@@ -10,7 +10,7 @@ hard=False -> Nichterfuellung ergibt nur WARN (z.B. bei noch nicht
               verifizierten Metriknamen oder geteilter GPU)
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Callable, Iterable, List, Optional
 
 import requests

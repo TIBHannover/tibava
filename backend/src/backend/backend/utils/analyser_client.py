@@ -13,7 +13,6 @@ from backend.utils.eta import EtaEstimator
 from backend.log_context import log_context, log_event
 from backend.utils.events import cancellation_watcher, publish_plugin_run
 from interface import analyser_pb2
-from interface import analyser_pb2_grpc
 
 
 logger = logging.getLogger(__name__)

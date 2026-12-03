@@ -1,7 +1,6 @@
 import logging
 from django.core.exceptions import ValidationError
 from django.db.models import Count, Q
-from django.views import View
 from django.http import JsonResponse
 
 from backend.models import LensProfile, Video

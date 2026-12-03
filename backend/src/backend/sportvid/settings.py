@@ -3,7 +3,6 @@
 """
 import os
 import json
-import logging
 
 from celery.schedules import crontab
 from django.core.exceptions import ImproperlyConfigured

@@ -1,15 +1,15 @@
 {
   "aggregate_list_scalar_per_time": {
     "version": "0.1",
-    "logic": "2d5a35f8d02f7f2bb48111bad526d06a4622558b0e91b8d72045fa26daa3b2aa"
+    "logic": "3d93ab645e97ef996bf954443f6f032d70ffbf2e3e569309b752f4b7af1ed40f"
   },
   "aggregate_scalar": {
     "version": "0.1",
-    "logic": "05453e9e508952391ddf5ae13aed0b3cf57b04f1ff38ce73bad4c7753d3c44a9"
+    "logic": "66bd2e89eb6b43620e49e5f1a73d08b7c422277e52602d753798a6d88b3b0d48"
   },
   "aggregate_scalar_per_time": {
     "version": "0.1",
-    "logic": "2d5a35f8d02f7f2bb48111bad526d06a4622558b0e91b8d72045fa26daa3b2aa"
+    "logic": "3d93ab645e97ef996bf954443f6f032d70ffbf2e3e569309b752f4b7af1ed40f"
   },
   "calibration_lens_solve": {
     "version": "0.2",
@@ -25,51 +25,51 @@
   },
   "cluster_size_filter": {
     "version": "0.1.2",
-    "logic": "3596727c7ebe0b37b7e2ab1c7634c82df4a38097057b2231b0b48aa61461701f"
+    "logic": "6e6c143bc192d3d974be776696135c8a0e76029ab99bdad60ec32ff712ff1a00"
   },
   "clustering": {
     "version": "0.1.2",
-    "logic": "914cfea2e9a8ee5a6e07317417f3dc1d81a2fc77e995c57e379179cf09a265e5"
+    "logic": "038735025af4fa50103fd0a9bc1db6faec5677c883e05678740a42920f309f4a"
   },
   "cosine_similarity": {
     "version": "0.1",
-    "logic": "58e360a2a3721ba3dcca8dbdcac004962bbcdbf28fad16aed0eb342f4dafd092"
+    "logic": "f8104ee7f89621ebdffa0dd20e9d73d301897402afff9562093e20d67c2166d0"
   },
   "dbscanclustering": {
     "version": "0.1.2",
-    "logic": "cb1fdfe3ce4796ae716d802600f0a516eb6a59b26ef6be5b6b2a26da7dd1bc95"
+    "logic": "600628321426cc2f25fc1ef87efb16f9b44b21d52157b2137c4f15885a76bb0b"
   },
   "floodlight_convert": {
     "version": "0.1",
-    "logic": "a8e019534bc7fe67a5c2071dbf4efcbf279312a3e2e6bd66a5e0e76a6e7e8cda"
+    "logic": "92dba1d91b643d7bdcb2b799879a674423ba2e69dd899692ff66b89a059cc33e"
   },
   "invert_scalar": {
     "version": "0.1",
-    "logic": "fed86bef302b9c3de1274c11fe50c85dcd04848921d6bec346d77bf69d9303f7"
+    "logic": "fb8e43e72a8c590ff2efcec6dddd33ef35ef6a54650a7d9e29d8b97691723902"
   },
   "kpi_computation": {
     "version": "0.1",
-    "logic": "ef030b488e42ac8f94f7081a88cabcd2352246b5a251cb7fa2f4a2b495c38bd7"
+    "logic": "b6733cc3d496079a146f49f3df1470c821d9552492f0a7edb3ab43216c11534f"
   },
   "min_max_norm": {
     "version": "0.1",
-    "logic": "6b0d8aec3b429a167fb98e14eb98357f7cf2b522c97c3cfe5840cd65e19427aa"
+    "logic": "dea95a8f4db39173a1868dcf46cd1b18712067a8019995eb155c921fd7d271e0"
   },
   "object_tracker": {
     "version": "0.5",
-    "logic": "4c170b2e163044f291d5d2d1d0934d4d07cdc5e08fc2df2e6aa0f027dec21493"
+    "logic": "0d61b93a590bea7216d5418ad581f122e482c18c2bc3a1436970049f6779724e"
   },
   "osnet_reid": {
     "version": "0.4",
-    "logic": "6c79b4f1da5416495da41f11e73a856de73a3cffc82749e7c6ad4d5257af34d7"
+    "logic": "4b91a5b574c04f6065ad6148c10ea940ebee191dd256b46d11ffd0f28ecd1c1d"
   },
   "posdata_convert": {
     "version": "0.1",
-    "logic": "a510b80a0e460f3a4f051abec71364b6aa6e62f7ca822bd663382fba9700ad15"
+    "logic": "3254e5e7c3813a89fceed08a5b0911b7469ff964724be8e7680d7e546c1e1707"
   },
   "scalar_threshold": {
     "version": "0.1",
-    "logic": "3dead35374fc3832dfdc3e4becf0c2e1038f4d1422cbd1de08d71d09a4f6efe5"
+    "logic": "23b968583ffd239df404cfd8061359f823c8b847abe9eefcbab990d638e0e9d6"
   },
   "team_clustering": {
     "version": "0.4",
@@ -77,18 +77,18 @@
   },
   "thumbnail_generator": {
     "version": "0.1",
-    "logic": "f007d890c4ccde946f581155f6bcb760985f697f4f1a72895d89191829e6ee34"
+    "logic": "3a5dfad10ce841d3af69142916a3440ac28b98598a27b6916084579b82c6d4df"
   },
   "timeline_video_sampler": {
     "version": "0.5",
-    "logic": "e4cf14fcb619f654d815476eaa5e4988d82e905b8ce9c7c52d29dc98af901b92"
+    "logic": "66f9f5fc32019a2f159732f1db5325976da37a8f526b1c638aa6e2a803a1aaf0"
   },
   "video_to_audio": {
     "version": "0.1",
-    "logic": "7bb2905bca7622d94e06e11a9c0111cc79bc29d4a6dd079679fcaa723e00abdc"
+    "logic": "6e358a98ce2a09dc1986c39dd1636f47714413b71006f366966b766dc04c248b"
   },
   "video_to_video": {
     "version": "0.1",
-    "logic": "69f74a673e44cdcabd716c170579fe812bfbe01f443746e16bd4b7b0c1d686f1"
+    "logic": "d3f00a41d2d950e91f528de1b9ae20840001c254cd01906272892480daa5c4dd"
   }
 }

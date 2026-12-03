@@ -1,4 +1,3 @@
-import json
 import numpy as np
 import numpy.typing as npt
 from dataclasses import dataclass, field

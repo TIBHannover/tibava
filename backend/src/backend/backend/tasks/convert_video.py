@@ -20,7 +20,6 @@ from backend.plugin_manager import PluginManager
 from utils.video_converter import (
     convert_to_hls, hls_encoder_args, probe_media_start, resolve_hls_encoder, terminate_process_group,
 )
-from utils.helper import remove_file, remove_dir
 
 from backend.utils.eta import EtaEstimator
 

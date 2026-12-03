@@ -48,13 +48,9 @@ class FloodlightConvert(
         callbacks: Callable = None,
     ) -> Dict[str, Data]:
         # ----------------- IMPORTS
-        import json
-        import os
         import numpy as np
-        import pandas as pd
 
         from floodlight.io.kinexon import (
-            get_meta_data,
             read_position_data_csv
         )
         from floodlight.io.dfl import (

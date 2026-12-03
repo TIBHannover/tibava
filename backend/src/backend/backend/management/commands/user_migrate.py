@@ -1,18 +1,8 @@
-import os
-import json
-from django.core.management.base import BaseCommand, CommandError
-from django.contrib.auth.models import User
-from django.conf import settings
+from django.core.management.base import BaseCommand
 
 from backend.models import (
-    SportVidUser,
-    Video,
-    AnnotationCategory,
-    Annotation,
-    Shortcut,
-    Timeline
+    SportVidUser
 )
-from backend.plugin_manager import PluginManager
 
 
 class Command(BaseCommand):

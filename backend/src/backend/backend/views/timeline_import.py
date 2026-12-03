@@ -2,7 +2,6 @@ import logging
 import os
 import uuid
 import xml.etree.ElementTree as ET
-from django.views import View
 from django.http import JsonResponse
 from django.conf import settings
 
@@ -74,7 +73,7 @@ class TimelineImportEAF(ApiView):
                             name=segment["label"], video=video_db, owner=request.user
                         )
 
-                        tsa_db = TimelineSegmentAnnotation.objects.create(
+                        TimelineSegmentAnnotation.objects.create(
                             timeline_segment=segment_db, annotation=annotation_db
                         )
 

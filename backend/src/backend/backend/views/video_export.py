@@ -1,6 +1,5 @@
 import json
 import logging
-import traceback
 import sys
 import io
 import csv
@@ -9,15 +8,13 @@ import zipfile
 import pandas as pd
 import numpy as np
 from dataclasses import dataclass
-from django.views import View
 from django.http import JsonResponse
 from django.conf import settings
 from enum import Enum
 from io import StringIO
-from typing import List, Tuple
+from typing import List
 from pympi.Elan import Eaf, to_eaf
 
-from backend.utils.color import get_closest_color
 from backend.models import (
     Video,
     Timeline,
@@ -304,11 +301,7 @@ class VideoExport(ApiView):
             )
 
     def export_merged_csv(self, parameters, video_db):
-        include_category = parameters.get("include_category", True)
-        use_timestamps = parameters.get("use_timestamps", True)
         use_seconds = parameters.get("use_seconds", True)
-        merge_timeline = parameters.get("merge_timeline", True)
-        split_places = parameters.get("split_places", False)
         import time
 
         t = time.time()
@@ -714,7 +707,7 @@ class VideoExport(ApiView):
                 if isinstance(request.POST.get("parameters"), str):
                     try:
                         input_parameters = json.loads(request.POST.get("parameters"))
-                    except:
+                    except Exception:
                         return JsonResponse(
                             {"status": "error", "type": "wrong_request_body"}
                         )

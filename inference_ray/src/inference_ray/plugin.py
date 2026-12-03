@@ -4,15 +4,11 @@ import re
 from typing import Dict, List, Any, Type, Callable
 
 import importlib
-import json
 import requests
-import uuid
 
 from utils.plugin import Plugin, Manager
 from data import Data, DataManager
 
-from packaging import version
-from typing import Union
 
 # from inference_ray.callback import AnalyserPluginCallback
 
@@ -180,7 +176,7 @@ class AnalyserPluginManager(Manager):
             status = requests.get(
                 f"{self.status_base_url}/api/serve/applications/", timeout=RAY_STATUS_TIMEOUT
             ).json()
-        except:
+        except Exception:
             logging.error("[AnalyserPluginMananger] Can't get status from ray server.")
             return []
 

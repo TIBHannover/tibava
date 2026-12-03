@@ -4,9 +4,9 @@ import os
 
 from ..manager import DataManager
 from ..data import Data
-from ..fs_handler import LocalFSHandler, ZipFSHandler
+from ..fs_handler import LocalFSHandler
 from interface import analyser_pb2
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field
 from collections.abc import Iterable
 
 

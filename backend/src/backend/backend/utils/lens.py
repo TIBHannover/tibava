@@ -2,7 +2,7 @@
 (angular polynomial), on relative video coordinates. The intrinsics snapshot format: docs/components/backend/calibration.md (Lens snapshot).
 """
 import re
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence
 
 import numpy as np
 

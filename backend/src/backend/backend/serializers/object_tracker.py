@@ -1,4 +1,3 @@
-import logging
 from copy import deepcopy
 from typing import Any, Dict, Iterable, Mapping
 from rest_framework import serializers

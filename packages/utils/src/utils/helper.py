@@ -31,7 +31,7 @@ def get_element(data_dict: dict, path: str, split_element: str = "."):
                     elem = elem[x]
                 except ValueError:
                     elem = elem.get(x)
-        except:
+        except Exception:
             pass
 
     if isinstance(path, (list, set)):

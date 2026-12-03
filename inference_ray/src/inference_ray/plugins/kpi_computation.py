@@ -1,11 +1,10 @@
-import logging
 import os
 import tempfile
 
 import pandas as pd
 from typing import Callable, Dict
 
-from data import KpiData, TrackingData, PositionData
+from data import KpiData, TrackingData
 from data import DataManager, Data
 
 from inference_ray.plugin import AnalyserPlugin, AnalyserPluginManager

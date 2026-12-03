@@ -1,11 +1,7 @@
 
 from django.core.exceptions import ObjectDoesNotExist
-import json
 import logging
-from django.views import View
-from django.http import HttpResponse, JsonResponse
-from django.conf import settings
-from time import time
+from django.http import JsonResponse
 
 from backend.models import (
     TimelineSegment, TimelineSegmentAnnotation, 

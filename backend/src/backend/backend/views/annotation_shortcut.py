@@ -1,6 +1,4 @@
-import json
 import logging
-from django.views import View
 from django.http import JsonResponse
 
 from backend.models import (

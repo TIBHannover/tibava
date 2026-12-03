@@ -3,12 +3,11 @@ import pathlib
 import imageio
 import shutil
 import uuid
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import BaseCommand
 from django.contrib import auth
 from django.conf import settings
 
 from backend.models import Video
-from backend.plugin_manager import PluginManager
 
 
 class Command(BaseCommand):
@@ -22,7 +21,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         try:
             user = auth.get_user_model().objects.get(id=options["user"])
-        except auth.get_user_model().DoesNotExist as e:
+        except auth.get_user_model().DoesNotExist:
             self.stdout.write(self.style.ERROR(f"User does not exist"))
             return
         if os.path.isdir(options["video"]):

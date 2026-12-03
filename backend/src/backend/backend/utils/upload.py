@@ -1,11 +1,9 @@
 import os
-import shutil
 import cgi
 import mimetypes
 import logging
 import requests
 from pathlib import Path
-from urllib.parse import unquote
 
 
 logger = logging.getLogger(__name__)
@@ -109,5 +107,5 @@ def download_url(url, output_dir, output_name=None, max_size=None, extensions=No
                 f.write(chunk)
 
         return {"status": "ok", "path": Path(output_path), "origin": filename}
-    except:
+    except Exception:
         return {"status": "error", "type": "downloading_error"}

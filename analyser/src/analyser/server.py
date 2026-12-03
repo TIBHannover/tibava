@@ -24,7 +24,7 @@ from interface import analyser_pb2
 from interface import analyser_pb2_grpc
 from inference_ray.plugin import AnalyserProgressCallback
 from inference_ray.plugin import AnalyserPluginManager, PluginJobError
-from data import DataManager, Data
+from data import DataManager
 from utils.cache import get_hash_for_plugin
 from utils.cache import CacheManager
 from utils.model_paths import model_fingerprints
@@ -475,10 +475,6 @@ class Server:
 
         try:
             while True:
-                num_jobs = len(self.commune.futures)
-                num_jobs_done = len(
-                    [x for x in self.commune.futures if x["future"].done()]
-                )
                 self.server
                 time.sleep(10)
         except KeyboardInterrupt:

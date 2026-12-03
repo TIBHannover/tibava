@@ -1,9 +1,6 @@
-import logging
 from typing import List
 from dataclasses import dataclass, field
 
-import numpy.typing as npt
-import numpy as np
 
 from ..manager import DataManager
 from ..data import Data

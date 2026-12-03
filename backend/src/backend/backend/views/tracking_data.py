@@ -1,10 +1,6 @@
-import json
 import uuid
 import logging
-from django.views import View
 from django.http import JsonResponse
-from django.conf import settings
-from pathlib import Path
 from rest_framework import serializers
 
 from backend.utils.storage import add_used_storage, quota_exceeded_response, release_used_storage, would_exceed_quota
@@ -185,7 +181,7 @@ class TrackingDataList(ApiView):
                 queryset = TrackingData.objects.filter(owner=request.user)
             entries = [tdata.to_dict() for tdata in queryset]
             return JsonResponse({"status": "ok", "entries": entries})
-        except Exception as e:
+        except Exception:
             logger.exception("Error listing tracking data")
             return JsonResponse({"status": "error"}, status=500)
 

@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .data import Data
 from .fs_handler import ZipFSHandler
-from .utils import content_data_id, create_data_path, generate_id
+from .utils import content_data_id, create_data_path
 from utils.cache import Cache
 from interface import analyser_pb2
 

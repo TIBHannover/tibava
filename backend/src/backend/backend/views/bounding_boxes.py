@@ -1,10 +1,8 @@
 import os
 import json
 import logging
-from functools import wraps
 from django.conf import settings
 from django.db import transaction
-from django.views import View
 from django.core.exceptions import ObjectDoesNotExist
 from django.http import JsonResponse
 
@@ -12,8 +10,6 @@ from backend.models import PluginRunResult
 from backend.permissions import writable
 from data import (
     DataManager, 
-    BboxesData, 
-    BboxData,
     compute_bboxes_meta
 )
 from backend.utils.api import ApiView

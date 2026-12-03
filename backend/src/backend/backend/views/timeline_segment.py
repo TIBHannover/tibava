@@ -1,8 +1,5 @@
-import json
 import logging
-from django.views import View
-from django.http import HttpResponse, JsonResponse
-from django.conf import settings
+from django.http import JsonResponse
 from typing import Dict
 
 from backend.models import (

@@ -103,7 +103,6 @@ class PosDataConvert(
         import pandas as pd
         
         from datetime import datetime
-        from io import StringIO
         from lxml import etree
 
         # --- parsing

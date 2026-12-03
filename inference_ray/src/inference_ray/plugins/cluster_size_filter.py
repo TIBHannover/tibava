@@ -1,9 +1,7 @@
-import logging
-import numpy as np
-from typing import Callable, Optional, Dict
+from typing import Callable, Dict
 
 from inference_ray.plugin import AnalyserPlugin, AnalyserPluginManager
-from data import DataManager, Data, ImageEmbeddings, ClusterData, Cluster
+from data import DataManager, Data, ClusterData
 
 
 default_config = {
