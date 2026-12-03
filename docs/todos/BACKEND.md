@@ -12,10 +12,6 @@ Django API, Celery tasks, auth and the data model (`backend/src/backend/`). Path
 - [ ] For all components under `backend/src/backend/backend/tasks/*.py` reduce redunancy and use super classes and inheritance where possible,
       keep the separate task classes slim and readable, they should only contain the custom logic.
 
-## Introduce a linter
-
-- [ ] Merge branch `chore/ruff-stage2` (`eae0c0ac`): unused imports, unused variables and bare `except:` (see Done).
-
 ## Auth and users
 
 - [ ] Implement a 2FA solution (auth0).
@@ -95,7 +91,7 @@ Django API, Celery tasks, auth and the data model (`backend/src/backend/`). Path
 
 ## Done
 
-`7703ea39`, `1b038fa1` and `1ff1d803` came from PR #50, merged into `develop` on 2026-12-03 (`61b25426`), not deployed yet. Items with `8b856055`, `087c17e1`, `9ea49c06` or `549e9560` came from `fix/job-reliability`, merged into `develop` on 2026-11-17; `75fc36ec` was merged on 2026-11-19. All of them are deployed on dev (`deploy-dev` @ `121bb325`, 2026-11-19), not on prod. All other hashes are deployed on both servers with `0635f1f1` (2026-11-06).
+`eae0c0ac` and `7066f1bb` were merged into `develop` directly on 2026-12-03 (`653cc3aa`, `e32ca7a7`), not deployed yet. `7703ea39`, `1b038fa1` and `1ff1d803` came from PR #50, merged into `develop` on 2026-12-03 (`61b25426`), not deployed yet. Items with `8b856055`, `087c17e1`, `9ea49c06` or `549e9560` came from `fix/job-reliability`, merged into `develop` on 2026-11-17; `75fc36ec` was merged on 2026-11-19. All of them are deployed on dev (`deploy-dev` @ `121bb325`, 2026-11-19), not on prod. All other hashes are deployed on both servers with `0635f1f1` (2026-11-06).
 
 - [x] Interrupted plugin runs are re-queued once ([backend/plugin-run-requeue.md](backend/plugin-run-requeue.md) steps 1, 2, 4): reconciliation marks them UNKNOWN with `failure_reason` `interrupted` and re-queues them when a worker of every queue answered; it also runs on `worker_ready`. Not re-queued: second interruption, uploaded files, stored results, older than `PLUGIN_RUN_REQUEUE_WINDOW` (24 h, 0 = off). `PluginRun.request_parameters` keeps the submitted parameters, because the validated ones cannot be validated again (the `object_tracker` serializer adds checkpoints and rejects its own output); migration `0072` (`8b856055`, `tests/jobs/test_plugin_run_requeue.py`).
 - [x] HLS limits are enforced inside the task: `ConversionWatchdog` kills FFmpeg after `HLS_CONVERSION_TIMEOUT` (2 h) or `HLS_STALL_TIMEOUT` (10 min without a progress line), which also ends a hung FFmpeg when Valkey is down; the unenforced `time_limit`/`soft_time_limit` are gone (`8b856055`, `tests/jobs/test_conversion_watchdog.py`).
@@ -150,5 +146,5 @@ Django API, Celery tasks, auth and the data model (`backend/src/backend/`). Path
 - [x] Upload extension check: case-insensitive, and it picks the allowed extension the name ends with, so `GX010001.MP4` (the GoPro default), `u17.final.mp4` and `game_1.positions.csv` are no longer rejected as `wrong_file_extension`. The video and tracking-data views store the matched extension; the EAF import checks against a tuple instead of a substring (`7703ea39`).
 - [x] Analyser failures reach the run: ERROR records `failure_reason` `analyser_<cause>` (`plugin_failed`, `input_not_found`, `plugin_not_deployed`, `inference_unreachable`, `inference_timeout`, `invalid_response`), an analyser restart `analyser_job_lost`. `run_analyser` raises the reason instead of returning `None` (a run deleted meanwhile still returns `None`) and fails with `analyser_missing_output` when an output is missing. The analyser's text goes to the log only (`1b038fa1`).
 - [x] Ruff in the dev group and CI (`ruff check`, rules in `pyproject.toml`): syntax errors, `is` with literals, undefined names, repeated dict keys, silent redefinitions. The first run fixed `tracking_data_new.get_content_as_string` (`is b''`), the duplicate `flat_dict`, two repeated `config_lut` keys and duplicate imports; `floodlight_convert` is exempt (INFERENCE.md › Other plugins) (`1ff1d803`).
-- [x] Ruff second stage: F401 (unused imports, `__init__.py` exempt), F841 (unused variables) and E722 (bare `except:` → `except Exception:`), 361 findings fixed; 19 Ray plugin fingerprints re-pinned without a version bump (`eae0c0ac`, branch `chore/ruff-stage2`, not merged yet).
-- [x] Claude Code `Stop` hook: runs Ruff on the Python files changed in the working tree when Claude finishes a turn, and blocks the stop once on findings so they get fixed (`.claude/settings.json`, `.claude/hooks/ruff_on_stop.sh`; tracked since `7066f1bb`, branch `chore/track-claude-and-docs`, not merged yet). Added 2026-12-03.
+- [x] Ruff second stage: F401 (unused imports, `__init__.py` exempt), F841 (unused variables) and E722 (bare `except:` → `except Exception:`), 361 findings fixed; 19 Ray plugin fingerprints re-pinned without a version bump (`eae0c0ac`, merged into `develop` on 2026-12-03 as `653cc3aa`).
+- [x] Claude Code `Stop` hook: runs Ruff on the Python files changed in the working tree when Claude finishes a turn, and blocks the stop once on findings so they get fixed (`.claude/settings.json`, `.claude/hooks/ruff_on_stop.sh`; tracked since `7066f1bb`, merged into `develop` as `e32ca7a7`). Added 2026-12-03.
