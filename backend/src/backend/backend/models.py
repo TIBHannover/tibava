@@ -2,7 +2,6 @@ import logging
 import os
 import shutil
 import uuid
-from random import random
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import models

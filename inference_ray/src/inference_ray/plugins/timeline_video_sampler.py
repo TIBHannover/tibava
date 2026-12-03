@@ -1,4 +1,3 @@
-import logging
 import sys
 
 from inference_ray.plugin import AnalyserPlugin, AnalyserPluginManager
@@ -9,7 +8,7 @@ from data import (
 )
 from data import DataManager, Data
 
-from typing import Callable, Optional, Dict, Union
+from typing import Callable, Dict, Union
 
 default_config = {}
 

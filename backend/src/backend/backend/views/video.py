@@ -1,18 +1,10 @@
 import os
-import imageio
-import json
 import uuid
 import logging
-import tarfile
 
-from pathlib import Path
-from urllib.parse import urlparse
 
-from django.views import View
 from django.http import JsonResponse
-from django.conf import settings
 
-from celery.app.control import Control
 
 from backend.utils.storage import add_used_storage, quota_exceeded_response, release_used_storage, would_exceed_quota
 from backend.plugin_manager import PluginManager
@@ -168,7 +160,7 @@ class VideoList(ApiView):
                     d["owner_username"] = video.owner.username if video.owner else None
                 entries.append(d)
             return JsonResponse({"status": "ok", "entries": entries})
-        except Exception as e:
+        except Exception:
             logger.exception("Error listing videos")
             return JsonResponse({"status": "error"}, status=500)
 

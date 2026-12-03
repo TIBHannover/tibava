@@ -1,21 +1,10 @@
-import logging
 from typing import List
 from dataclasses import dataclass, field
 
-import numpy.typing as npt
-import numpy as np
 
 from ..manager import DataManager
 from ..data import Data
-from .face_data import FacesData, FaceData
-from .keypoint_data import KpssData, KpsData
-from .bounding_box_data import (
-    BboxesData, 
-    BboxData
-)
-from .image_data import ImagesData, ImageData
 from interface import analyser_pb2
-from .image_embedding import ImageEmbedding
 
 
 @dataclass(kw_only=True)

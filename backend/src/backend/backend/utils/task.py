@@ -2,7 +2,7 @@ import logging
 from typing import Any, Dict, List, Optional, Tuple
 
 from backend.log_context import log_event
-from backend.models import PluginRun, PluginRunResult, Video, Timeline, TrackingData
+from backend.models import PluginRun, Video
 from backend.utils import media_path_to_file
 from ..utils.analyser_client import TaskAnalyserClient
 

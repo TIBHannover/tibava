@@ -1,5 +1,4 @@
 import logging
-import numpy as np
 from typing import Dict, Any, List
 
 from .tracker import Tracker, track_frame, detections_xyxy_conf

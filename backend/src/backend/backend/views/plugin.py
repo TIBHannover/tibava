@@ -1,8 +1,6 @@
 from django.core.exceptions import ObjectDoesNotExist
 import logging
-from django.views import View
-from django.http import HttpResponse, JsonResponse
-from django.conf import settings
+from django.http import JsonResponse
 
 from backend.models import Video, PluginRun
 from backend.permissions import readable

@@ -80,7 +80,7 @@ def test_interrupted_run_is_queued_again_under_the_same_row(video, enqueued_task
 
 def test_waiting_runs_are_queued_again_too(video, enqueued_tasks):
     """A WAITING run whose task is gone is recovered like a RUNNING one."""
-    run = interrupted(video, status=PluginRun.STATUS_WAITING, in_scheduler=False)
+    interrupted(video, status=PluginRun.STATUS_WAITING, in_scheduler=False)
     assert recover_plugin_runs(Workers()) == (1, 1)
     assert len(requeues(enqueued_tasks)) == 1
 

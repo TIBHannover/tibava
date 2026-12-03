@@ -1,9 +1,8 @@
-import logging
-from typing import Callable, Optional, Dict
+from typing import Callable, Dict
 
 from data import (
     DataManager, Data,
-    ImageData, VideoAssetData, ImagesData
+    ImageData, VideoAssetData
 )
 from inference_ray.plugin import AnalyserPlugin, AnalyserPluginManager
 from utils import VideoDecoder

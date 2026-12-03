@@ -2,7 +2,7 @@ import json
 import logging
 from django.db import transaction
 from django.conf import settings
-from typing import Dict, List
+from typing import Dict
 
 from backend.models import PluginRun, Video, PluginRunResult
 from backend.plugin_manager import PluginManager
@@ -82,4 +82,4 @@ class Thumbnail(Task):
                 for x in results
             ]
             return results
-        except: return []
+        except Exception: return []

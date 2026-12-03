@@ -1,4 +1,3 @@
-import logging
 from utils.model_paths import checked_model_path
 import torch
 import torch.nn.functional as F

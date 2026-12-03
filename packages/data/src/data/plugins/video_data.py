@@ -1,9 +1,7 @@
-import logging
-import shutil
 from ..manager import DataManager
 from ..data import Data
 from interface import analyser_pb2
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field
 from collections.abc import Iterable
 from utils import VideoDecoder
 from contextlib import contextmanager

@@ -1,8 +1,5 @@
 import logging
-import json
-from django.views import View
 from django.http import JsonResponse
-from django.conf import settings
 
 from backend.permissions import readable, writable
 from backend.models import Video, VideoAnalysisState, Timeline, PluginRun

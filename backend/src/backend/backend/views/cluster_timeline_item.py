@@ -1,7 +1,5 @@
-import json
 import logging
 import uuid
-from django.views import View
 from django.core.exceptions import ObjectDoesNotExist
 from django.http import JsonResponse
 
@@ -107,6 +105,6 @@ class ClusterTimelineItemMerge(ApiView):
 
         except ObjectDoesNotExist:
             return JsonResponse({"status": "error", "type": "not_exist"})
-        except:
+        except Exception:
             logger.exception('Failed to merge clusters')
             return JsonResponse({"status": "error"})

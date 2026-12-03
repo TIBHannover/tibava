@@ -1,8 +1,7 @@
 import logging
 
 from django.db import connection
-from django.http import JsonResponse, StreamingHttpResponse
-from django.views import View
+from django.http import StreamingHttpResponse
 
 from backend.utils.events import subscribe
 from backend.utils.api import ApiView

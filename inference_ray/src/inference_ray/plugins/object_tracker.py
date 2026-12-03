@@ -115,7 +115,6 @@ class ObjectTracker(
         }
 
         # -------> decode video and pass it to detector
-        batch_size = parameters["detector_params"]["batch_size"]
 
         fps = parameters["fps"]
         parameters["tracker_params"].update({"frame_rate" : fps})

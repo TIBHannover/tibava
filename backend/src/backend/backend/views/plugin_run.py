@@ -3,12 +3,9 @@ import json
 import uuid
 import logging
 import shutil
-import tempfile
 import time
 
-from django.views import View
-from django.http import HttpResponse, JsonResponse
-from django.conf import settings
+from django.http import JsonResponse
 from rest_framework import serializers
 
 
@@ -18,7 +15,7 @@ from backend.plugin_catalogue import is_available
 from backend.utils.storage import release_used_storage
 from backend.plugin_manager import PluginManager
 from backend.plugin_uploads import new_upload_dir
-from backend.utils import download_url, download_file, media_url_to_file
+from backend.utils import download_file
 from backend.utils.cancellation import active_plugin_runs, cancel_plugin_runs
 
 from backend.serializers import PluginRunRequestSerializer

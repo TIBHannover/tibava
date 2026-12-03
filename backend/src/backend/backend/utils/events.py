@@ -1,6 +1,5 @@
 """Server-sent-event fan-out from the celery workers to the gunicorn processes over valkey pub/sub, one channel per user. See docs/components/backend/plugin-runs.md (Live events)."""
 
-import os
 import json
 import logging
 import threading

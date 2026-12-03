@@ -2,7 +2,6 @@ import os
 import json
 import math
 import logging
-from django.views import View
 from django.http import JsonResponse
 from django.conf import settings
 

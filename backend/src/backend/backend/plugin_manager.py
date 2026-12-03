@@ -1,6 +1,4 @@
 import logging
-import traceback
-import sys
 import os
 import json
 import uuid

@@ -29,16 +29,16 @@ extend-exclude = [
 ]
 
 [tool.ruff.lint]
-# Rules that find bugs, not style: syntax errors (E9), comparisons with `is` and other
-# always-true/false tests (F63), misplaced statements (F7), undefined names (F82), repeated
-# dict keys (F601), definitions that silently replace an earlier one (F811). Unused imports
-# and variables (F401, F841) and bare `except:` (E722) come next, after the comment cleanup
-# has landed (docs/todos/BACKEND.md › Introduce a linter).
-select = ["E9", "F63", "F7", "F82", "F601", "F811"]
+# Syntax errors (E9), comparisons with `is` and other always-true/false tests (F63), misplaced
+# statements (F7), undefined names (F82), repeated dict keys (F601), definitions that silently
+# replace an earlier one (F811), unused imports and variables (F401, F841), bare `except:` (E722).
+select = ["E9", "F63", "F7", "F82", "F601", "F811", "F401", "F841", "E722"]
 
 [tool.ruff.lint.per-file-ignores]
 # pytest fixtures imported by name look like redefinitions
 "tests/**" = ["F811"]
+# package __init__ files re-export names, and data/plugins/__init__.py imports every data type to register it
+"**/__init__.py" = ["F401"]
 # unfinished stub: `xy` is never defined, every run raises NameError
 # (docs/todos/INFERENCE.md › Other plugins › floodlight_convert)
 "inference_ray/src/inference_ray/plugins/floodlight_convert.py" = ["F821"]
