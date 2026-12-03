@@ -109,6 +109,7 @@ class PitchFilter(Task):
         with tracklets:
             bboxes = json.loads(tracklets.bboxes)
             meta_data = tracklets.meta_data
+            track_embeddings = tracklets.load_track_embeddings()  # track ids are kept
 
         calibration_db = CalibrationAssets.objects.get(id=parameters.get("calibration_id"))
         if calibration_db.active_calibration_id is None:
@@ -148,6 +149,7 @@ class PitchFilter(Task):
             with manager.create_data("BboxesData") as out:
                 out.bboxes = json.dumps(filtered)
                 out.meta_data = json.dumps(meta)
+                out.track_embeddings = track_embeddings
             plugin_run_result_db = PluginRunResult.objects.create(
                 plugin_run=plugin_run,
                 data_id=out.id,

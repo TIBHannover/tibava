@@ -100,6 +100,33 @@ class BboxesData(Data):
     # bboxes: Dict[int, List[BboxesData]] = field(default_factory=dict)
     bboxes: str = None  # JSON str representation
     meta_data: str = None  # JSON str representation
+    # optional: {"model_name", "ids" (N,), "features" (N, D), "counts" (N,)}, one embedding per track exported by
+    # the tracker; stored apart (not in to_dict), read with load_track_embeddings()
+    track_embeddings: dict = None
+
+    TRACK_EMBEDDINGS_FILE = "track_embeddings.npz"
+
+    def load_track_embeddings(self) -> dict | None:
+        import io
+        import numpy as np
+        assert self.check_fs(), "No filesystem handler installed"
+        try:
+            f = self.fs.open_file(self.TRACK_EMBEDDINGS_FILE, "r")
+        except KeyError:
+            return None
+        with f, np.load(io.BytesIO(f.read()), allow_pickle=False) as z:
+            return {"model_name": str(z["model_name"]), "ids": z["ids"], "features": z["features"].astype(np.float32),
+                    "counts": z["counts"]}
+
+    def _save_track_embeddings(self) -> None:
+        import io
+        import numpy as np
+        e = self.track_embeddings
+        buf = io.BytesIO()
+        np.savez(buf, model_name=np.array(str(e["model_name"])), ids=np.asarray(e["ids"], dtype=np.int64),
+                 features=np.asarray(e["features"], dtype=np.float32), counts=np.asarray(e["counts"], dtype=np.int64))
+        with self.fs.open_file(self.TRACK_EMBEDDINGS_FILE, "w") as f:
+            f.write(buf.getvalue())
 
     def load(self) -> None:
         super().load()
@@ -122,6 +149,8 @@ class BboxesData(Data):
                 "meta_data": self.meta_data,
             },
         )
+        if self.track_embeddings is not None:
+            self._save_track_embeddings()
 
     def to_dict(self) -> dict:
         return {

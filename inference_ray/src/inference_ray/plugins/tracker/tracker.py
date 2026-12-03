@@ -1,7 +1,7 @@
 import numpy as np
 
 from abc import ABC, abstractmethod
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Tuple
 
 
 class Tracker(ABC):
@@ -17,11 +17,11 @@ class Tracker(ABC):
         self.tracker_params = dict(tracker_params)
         self.state: List[Dict[str, Any]] = list()
         self.frame_id = 0
+        self.export_embeddings = bool(self.tracker_params.pop("export_embeddings", False))
         from .refine import build_refiners
 
-        self.gta_link, self.interpolation = build_refiners(
-            self.tracker_params, self.device
-        )
+        # offline refinement stages, in the order they run in finalize
+        self.refiners = [r for r in build_refiners(self.tracker_params, self.device) if r is not None]
 
     @abstractmethod
     def preprocess(self, inputs: Dict[Any, Any], **kwargs) -> Dict[Any, Any]:
@@ -40,26 +40,40 @@ class Tracker(ABC):
     def finalize(self) -> List[Dict[str, Any]]:
         """Post-hoc refinement after the last frame (the caller runs it once). Replaces ``self.state`` with new
         frame dicts: GTA-Link renumbers the track ids."""
-        if self.gta_link is not None:
-            self.state = self.gta_link.refine(self.state)
-        if self.interpolation is not None:
-            self.state = self.interpolation.refine(self.state)
+        for refiner in self.refiners:
+            self.state = refiner.refine(self.state)
         return self.state
 
+    def embeddings(self) -> Optional[Tuple[str, Dict[int, List[np.ndarray]]]]:
+        """(model name, {track id: embeddings of its boxes}) of the final tracks, or None: from the last refiner
+        that provides them. A tracker with its own appearance model can override this."""
+        for refiner in reversed(self.refiners):
+            emb = refiner.embeddings() if hasattr(refiner, "embeddings") else None
+            if emb:
+                return emb
+        return None
+
+    def exported_embeddings(self) -> Optional[Tuple[str, Dict[int, Tuple[np.ndarray, int]]]]:
+        """With ``export_embeddings``: (model name, {track id: (median embedding, boxes)}) for later stages."""
+        emb = self.embeddings() if self.export_embeddings else None
+        return None if emb is None else (emb[0], track_embeddings(emb[1]))
+
     def _record(self, track_results: Dict[str, Any], frame=None) -> None:
-        """Append one frame's tracks; ``frame`` (HWC uint8 RGB) lets GTA-Link embed the output boxes."""
+        """Append one frame's tracks; ``frame`` (HWC uint8 RGB) goes to the refiners that observe it (GTA-Link)."""
         self.state.append(track_results)
-        if self.gta_link is not None:
-            if frame is None:
-                raise ValueError("GTA-Link needs the frames; the caller passed none.")
-            self.gta_link.observe(self.frame_id, track_results, frame)
+        for refiner in self.refiners:
+            if hasattr(refiner, "observe"):
+                if frame is None:
+                    raise ValueError(f"{type(refiner).__name__} needs the frames; the caller passed none.")
+                refiner.observe(self.frame_id, track_results, frame)
         self.frame_id += 1
 
     def reset_state(self) -> None:
         self.state = list()
         self.frame_id = 0
-        if self.gta_link is not None:
-            self.gta_link.reset()
+        for refiner in self.refiners:
+            if hasattr(refiner, "reset"):
+                refiner.reset()
 
 
 def track_frame(frame_id: int, tlwhs, ids, scores) -> Dict[str, Any]:
@@ -83,3 +97,19 @@ def detections_xyxy_conf(frame_dets) -> np.ndarray:
     )
     scores = np.array([d["conf"] for d in frame_dets], dtype=np.float64)
     return np.hstack([boxes, scores[:, np.newaxis]])
+
+
+def track_embeddings(features: Dict[int, List[np.ndarray]]) -> Dict[int, Tuple[np.ndarray, int]]:
+    """Per track: the median of its float16-rounded, L2-normalised box embeddings (zero ones left out),
+    renormalised, and the number of boxes used."""
+    out = {}
+    for tid, feats in features.items():
+        if not len(feats):
+            continue
+        X = np.stack([np.asarray(f).reshape(-1) for f in feats]).astype(np.float16).astype(np.float32)
+        norm = np.linalg.norm(X, axis=1)
+        ok = norm >= 1e-6
+        if ok.any():
+            agg = np.median(X[ok] / norm[ok, None], axis=0).astype(np.float32)
+            out[int(tid)] = (agg / (np.linalg.norm(agg) + 1e-12), int(ok.sum()))
+    return out

@@ -55,7 +55,7 @@ class ObjectTracker(
     AnalyserPlugin,
     config=default_config,
     parameters={},
-    version="0.5",
+    version="0.6",
     requires=requires,
     provides=provides
 ):
@@ -305,9 +305,25 @@ class ObjectTracker(
             f"{sum(len(rows) for rows in tracklets.values())} boxes in {len(detections)} frames."
         )
 
+        track_embeddings = None
+        exported = self.tracker.exported_embeddings() if self.tracker else None
+        if exported:
+            model_name, per_track = exported
+            written = {int(r[0]) for rows in tracklets.values() for r in rows if int(r[0]) != BALL_ID}
+            ids = sorted(tid for tid in per_track if tid in written)
+            if ids:
+                track_embeddings = {
+                    "model_name": model_name,
+                    "ids": np.asarray(ids, dtype=np.int64),
+                    "features": np.stack([per_track[tid][0] for tid in ids]),
+                    "counts": np.asarray([per_track[tid][1] for tid in ids], dtype=np.int64),
+                }
+                logging.info(f"object_tracker: embeddings of {len(ids)} tracks exported ({model_name}).")
+
         with data_manager.create_data("BboxesData") as output_data:
             output_data.bboxes = json.dumps(tracklets)
             output_data.meta_data = json.dumps(meta_dict)
+            output_data.track_embeddings = track_embeddings
             self.update_callbacks(callbacks, progress=1.0)
 
         return {"tracklets": output_data}

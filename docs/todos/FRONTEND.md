@@ -14,6 +14,7 @@ Rule since 2026-11-17: the frontend is changed only for trivial edits (deleting 
 ## Plugin forms
 
 - [ ] **One definition per plugin form, catalogue from the backend (T11, T19, ADR 0003).** `ModalPlugin.vue` still hard-codes a catalogue (10 plugins since the plugin cleanup); since `322c6acb` it shows only those that `plugin/available` reports as runnable. `usePluginParams.js` calls `ModalPlugin.vue` "retired", but `AppBar.vue` still mounts it for batch runs. Move the remaining forms into `usePluginParams.js` and build the batch dialog on `ModalPluginRun.vue`, listing plugins from `plugin/available`. Both files are still edited for one change (e.g. `5971dc15`, and `9bb11357` for the `half` default). (audit V11, B6 · [AppBar.vue:160](../../frontend/src/components/app/app-bar/AppBar.vue#L160), [ModalPlugin.vue:182](../../frontend/src/components/app/app-bar/ModalPlugin.vue#L182))
+- [ ] `team_clustering` form: the colour defaults (`use_green_mask` … `use_central_band`, `min_pixels`, `min_crop_w/_h`) differ from the serializer's; they only matter with `embedding_only: false`. (code · [usePluginParams.js](../../frontend/src/composables/usePluginParams.js))
 - [ ] Add a dedicated view for all calibration plugins. (code · `ModalPlugin.vue` → [frontend/plugin-forms.md](../components/frontend/plugin-forms.md))
 
 ## Plugin runs
@@ -70,6 +71,7 @@ Done so far: lens profile picker (`LensProfileSelect.vue`, `ModalVideoLensProfil
 
 `f143b373` (PR #51) is on `develop` since 2026-12-03 (`e6532fbb`), not deployed. `75fc36ec` (merged into `develop` on 2026-11-19) and `8b856055` are deployed on dev (`deploy-dev` @ `121bb325`, 2026-11-19), not on prod. All other hashes are deployed on both servers with `0635f1f1` (2026-11-06).
 
+- [x] `object_tracker` player runs can add `yolox_sn_ball` as ball detector (`ballDetectorField`, both dialogs; default none; the low-fps hint also shows for it). Exception to the trivial-edits rule, agreed with the maintainer (branch `feature/ui-ball-detector`).
 - [x] The commented-out bootstrap block in `main.js`, with its stale-auth TODO, is deleted (`f143b373`, PR #51).
 - [x] The batch dialog (`ModalPlugin.vue`) lists only plugins the backend has: the entries of the removed plugins, of ten plugins that never had a backend task, and of `bytetrack` are gone (the audio, face, colour and identification groups with them), as is the disabled shot-detection option in `ModalVideoUpload.vue`. The `n_fft` slider item went with the audio entry. Deletions only; the bundle builds (`75fc36ec`).
 - [x] German `admin_panel` section, English as the fallback locale (`fallbackLocale` default `en`), translated upload errors in `ModalError.vue` (`quota_exceeded`, `file_too_large`, `wrong_file_extension`), and a video upload that fails without a response opens the error dialog (`8b856055`).

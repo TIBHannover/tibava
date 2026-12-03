@@ -14,7 +14,7 @@ How the plugin dialogs build, show and submit parameters. Code: `frontend/src/co
 
 ## object_tracker
 
-`object_tracker` replaced `bytetrack` as the generic detector + tracker plugin. It adds a `tracking_target` (player vs. ball), which restricts the available detectors and, for ball runs, drops the tracker and `tracker_params` entirely, so player and ball always run as two separate `object_tracker` runs (backend results `bboxes` vs. `bboxes_ball`). Shared with the batch `ModalPlugin.vue` via `watchObjectTrackerSelection` / `objectTrackerClasses`.
+`object_tracker` replaced `bytetrack` as the generic detector + tracker plugin. It adds a `tracking_target` (player vs. ball), which restricts the available detectors and, for ball runs, drops the tracker and `tracker_params` entirely, so player and ball always run as two separate `object_tracker` runs (backend results `bboxes` vs. `bboxes_ball`). A player run can also track the ball with a second detector (`ball_detector`: none or `yolox_sn_ball`, `ballDetectorField`), hidden for ball runs. Shared with the batch `ModalPlugin.vue` via `watchObjectTrackerSelection` / `objectTrackerClasses`.
 
 The presets (backend `serializers/object_tracker.py`): the YOLOX person detectors and the COCO models are generic; the `*_sn_*` models are SoccerNet fine-tunes with one class each (player or ball, the ball ones partly tiled with SAHI), so each is offered only for its own `tracking_target`.
 

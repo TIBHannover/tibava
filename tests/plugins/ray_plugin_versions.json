@@ -56,8 +56,8 @@
     "logic": "dea95a8f4db39173a1868dcf46cd1b18712067a8019995eb155c921fd7d271e0"
   },
   "object_tracker": {
-    "version": "0.5",
-    "logic": "0d61b93a590bea7216d5418ad581f122e482c18c2bc3a1436970049f6779724e"
+    "version": "0.6",
+    "logic": "df013d1371a3fd3d25fba7abf0a9936588efb2fd6fa71192a6153f7627e02e33"
   },
   "osnet_reid": {
     "version": "0.4",
@@ -72,8 +72,8 @@
     "logic": "23b968583ffd239df404cfd8061359f823c8b847abe9eefcbab990d638e0e9d6"
   },
   "team_clustering": {
-    "version": "0.4",
-    "logic": "21acb4be8c58aca42699f6085031c42b4b16c209fea250fd4715506d9f582d64"
+    "version": "0.5",
+    "logic": "aa508021dcbc5824656e27f1f04737674f1526181b7590952fb527bfc21ade2c"
   },
   "thumbnail_generator": {
     "version": "0.1",

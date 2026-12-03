@@ -22,6 +22,8 @@ How the `object_tracker` plugin turns detections into player tracks and one ball
 
 GTA-Link embeds the output boxes while their frame is in memory, so `process` gets the frames as well (`inputs['frames']`, HWC uint8 RGB) and passes each to `_record`.
 
+With `tracker_params.export_embeddings`, `exported_embeddings()` gives one embedding per final track (the median of its boxes' embeddings, `track_embeddings`), which `object_tracker` stores with the tracklets (`BboxesData.track_embeddings`) for `team_clustering`. The boxes' embeddings come from `embeddings()`: by default from the last refiner in `self.refiners` that provides them (GTA-Link); a tracker with its own appearance model can override it.
+
 ## Tracklet format
 
 `tracker/tracklets.py`: the `BboxesData` tracklet format shared by `object_tracker` (writer), `osnet_reid` and `team_clustering` (readers).

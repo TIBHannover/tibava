@@ -8,11 +8,11 @@ from backend.serializers.team_clustering import TeamClusteringSeriaizer
 
 # the shape the frontend sends (usePluginParams.js, its default values)
 UI_PARAMS = {
-    "clustering_algo": "KMEANS", "K": 2, "min_samples_per_track": 2, "max_samples_per_track": 20,
+    "clustering_algo": "KMEANS", "K": 2, "min_samples_per_track": 2, "max_samples_per_track": 15,
     "min_cluster_size": 3, "min_pixels": 12, "use_illumination_norm": False, "use_central_band": False,
     "use_torso_crop": False, "use_green_mask": False, "use_gray_mask": False, "two_channel": True,
-    "use_pca": True, "pca_components": 16, "metric": "euclidean", "cluster_selection_epsilon": 0.5,
-    "n_init": 20, "random_state": 42, "hist_h_bins": 16, "hist_s_bins": 4, "hist_v_bins": 4,
+    "use_pca": False, "pca_components": 16, "metric": "euclidean", "cluster_selection_epsilon": 0.5,
+    "n_init": 10, "random_state": 42, "hist_h_bins": 16, "hist_s_bins": 4, "hist_v_bins": 4,
     "min_crop_w": 12, "min_crop_h": 24, "crop_size_x": 128, "crop_size_y": 256,
     "crop_x1_offset": 0, "crop_y1_offset": 0, "crop_x2_offset": 0, "crop_y2_offset": 0,
 }
@@ -31,10 +31,10 @@ def errors(params):
 
 
 def test_api_defaults():
-    """K=3 on the OSNet-AIN embeddings alone: the two largest clusters are the teams, the tracks of the third
-    get no team."""
+    """K=2 on the OSNet-AIN embeddings alone, taken from the tracker run when it stored them."""
     data = validate({})
-    assert data["clustering_algo"] == "KMEANS" and data["K"] == 3 and data["num_teams"] == 2
+    assert data["clustering_algo"] == "KMEANS" and data["K"] == 2 and data["num_teams"] == 2
+    assert data["embedding_source"] == "tracker"
     assert data["embedding_only"] and not data["use_pca"]
     assert data["use_green_mask"] and data["use_gray_mask"] and data["use_illumination_norm"]
     assert (data["min_box_w"], data["min_box_h"]) == (16, 32)
@@ -104,3 +104,8 @@ def test_reid_amp_from_the_request_wins_over_the_preset():
 
 def test_unknown_reid_preset_is_rejected():
     assert "reid_preset" in errors({"reid_preset": "unknown"})
+
+
+def test_embedding_source_is_tracker_or_crops():
+    assert validate({"embedding_source": "crops"})["embedding_source"] == "crops"
+    assert "embedding_source" in errors({"embedding_source": "reid"})

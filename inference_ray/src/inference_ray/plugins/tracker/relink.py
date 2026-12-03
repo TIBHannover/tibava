@@ -192,16 +192,17 @@ def _reassign(groups: list, singles: dict, cfg: RelinkCfg) -> list:
     return anchors + _agglomerate(left, cfg, cfg.thres)
 
 
-def relink(tracklets: dict, cfg: RelinkCfg) -> dict:
-    """Constrained agglomerative linking of {piece: gta_link Tracklet}, then the optional reassignment. 
-    Returns {group: [(frame, tlwh), ...]}, groups numbered from 1."""
+def relink(tracklets: dict, cfg: RelinkCfg, members: bool = False):
+    """Constrained agglomerative linking of {piece: gta_link Tracklet}, then the optional reassignment.
+    Returns {group: [(frame, tlwh), ...]}, groups numbered from 1; with ``members`` also {group: [piece, ...]}."""
     teams = piece_teams(tracklets, cfg.team_min_frames) if cfg.team else {}
     singles = {p: (lambda p=p: _Group(p, tracklets[p], teams.get(p))) for p in tracklets}
     groups = _agglomerate([singles[p]() for p in tracklets], cfg, cfg.thres)
     if cfg.reassign:
         groups = _reassign(groups, singles, cfg)
-    out = {}
+    out, mem = {}, {}
     for g in groups:
         rows = [(f, b) for p in g.pieces for f, b in zip(tracklets[p].times, tracklets[p].bboxes)]
         out[len(out) + 1] = sorted(rows, key=lambda r: r[0])
-    return out
+        mem[len(out)] = list(g.pieces)
+    return (out, mem) if members else out

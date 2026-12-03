@@ -229,6 +229,7 @@ default_bytetrack_params = {
     "mot20": False,  # 'True' skips fusing scores?
     "aspect_ratio_thresh": 5.0,  # reject tracking artifacts / FPs of unrealistic shape
     "min_box_area": 0,  # min box area thresholds (px^2)
+    "export_embeddings": True,  # one embedding per track with the tracklets (with GTA-Link), for team_clustering
 }
 
 DETECTOR_DEFAULTS = {
@@ -310,6 +311,7 @@ default_deep_eiou_params = {
     "reid_amp": False,
     "proximity_thresh": 0.5,  # appearance only counts where the EIoU cost is at most this
     "appearance_thresh": 0.25,  # ... and the halved cosine distance at most this
+    "export_embeddings": True,  # one embedding per track with the tracklets, for team_clustering
     "gta_link": {
         **default_gta_link_params,
         "enabled": True,
@@ -582,6 +584,7 @@ class TrackerParamsSerializer(StrictSerializer):
     mot20 = serializers.BooleanField(required=False)
     aspect_ratio_thresh = serializers.FloatField(required=False, min_value=0.0)
     min_box_area = serializers.FloatField(required=False, min_value=0.0)
+    export_embeddings = serializers.BooleanField(required=False)
     gta_link = GTALinkParamsSerializer(required=False)
     interpolation = InterpolationParamsSerializer(required=False)
 
@@ -611,6 +614,7 @@ class DeepEIoUParamsSerializer(StrictSerializer):
     appearance_thresh = serializers.FloatField(
         required=False, min_value=0.0, max_value=1.0
     )
+    export_embeddings = serializers.BooleanField(required=False)
     gta_link = GTALinkParamsSerializer(required=False)
     interpolation = InterpolationParamsSerializer(required=False)
 
@@ -1102,6 +1106,7 @@ class ObjectTrackerSerializer(serializers.Serializer):
             "mot20",
             "aspect_ratio_thresh",
             "min_box_area",
+            "export_embeddings",
             "gta_link",
             "interpolation",
         }
