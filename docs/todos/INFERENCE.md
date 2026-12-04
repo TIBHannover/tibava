@@ -44,7 +44,6 @@ gRPC analyser (`analyser/`), Ray Serve plugins (`inference_ray/`) and the shared
 
 ## Other plugins
 
-- [ ] `floodlight_convert`: KPI computation and choice of output type (see `packages/data/.../tracking_data.py`). Deployed, but every run raises NameError (undefined `xy`); Ruff exempts the file until this is decided (`1ff1d803`). (code · `floodlight_convert.py` → [inference/plugins.md](../components/inference/plugins.md))
 - [ ] `dbscan`: drop noise results (`cluster id = -1`). (code · `dbscan.py` → [inference/plugins.md](../components/inference/plugins.md))
 
 ## ML provenance and preprocessing (ADR 0004)
@@ -54,7 +53,6 @@ gRPC analyser (`analyser/`), Ray Serve plugins (`inference_ray/`) and the shared
 ## Shared packages
 
 - [ ] **Generate the protobuf/gRPC stubs automatically** when a data type is added. Today it's a manual `grpc_tools.protoc` run plus fixing the import line by hand (see `docs/guidelines/plugin-data-type.md`).
-- [ ] `FloodlightData.meta_data` / `xy_pos`: document the format, or replace them with typed fields. (code · `floodlight_data.py` → [packages.md](../components/packages.md))
 - [ ] `utils.plugin.Manager`: add config merge tools. (code · `manager.py` → [packages.md](../components/packages.md))
 - [ ] **GPU video decoding is disabled.** Encoding uses NVENC by `HLS_ENCODER`. The `hwaccel` input options in `video_converter.py` are commented out, so decoding always runs on the CPU (by design so far, see BACKEND.md › Done). Remove the dead option list or enable it. ([video_converter.py:94](../../packages/utils/src/utils/video_converter.py#L94))
 
@@ -62,6 +60,7 @@ gRPC analyser (`analyser/`), Ray Serve plugins (`inference_ray/`) and the shared
 
 `a3a0c99c`, `1b038fa1`, `657cd360` and `bc2d72c0` came from PR #50, merged into `develop` on 2026-12-03 (`61b25426`), not deployed yet. `75fc36ec`, `7d33cb1b` and `2d4b2219` were merged into `develop` on 2026-11-19 (`f3ff9d78`); they, `8b856055` and `f874bad5` are deployed on dev (`deploy-dev` @ `121bb325`, 2026-11-19), not on prod. `9bb11357` is on `develop` since 2026-11-24 (`8d955be0`) and not deployed. All other hashes are deployed on both servers with `0635f1f1` (2026-11-06).
 
+- [x] `floodlight_convert` removed (backend task, serializer, Ray plugin, the entries in all four deploy files, its version pin and Ruff exemption): every run raised NameError, and `kpi_computation` already does its job for Kinexon and DFL with working KPIs and output. `FloodlightData` and `FL_DATA` stay so old results still load; the item about documenting their fields went with it (`develop`, not committed yet).
 - [x] Plugin cleanup ([inference/plugin-cleanup.md](inference/plugin-cleanup.md)): removed the model-specific Ray plugins (CLIP, X-CLIP, Whisper, OCR, TransNet shot detection, InsightFace detector/features/gender-age, face size filter, colour, shot type, shot annotation, audio RMS/frequency) and the standalone `bytetrack` plugin with its deploy entries and CLI script. 23 Ray plugins remain: 10 deployed, 13 generic building blocks kept undeployed. `inference_ray` lost seven direct dependencies (`open-clip-torch`, `librosa`, `onnxruntime-gpu`, `scikit-image`, `transformers`, `h5py`, `qdrant-client`; 29 packages in the lock, `numba` among them; `transformers` and `h5py` stay as dependencies of other packages). `tests/config/test_deploy_files.py` fails when a backend plugin can't run on the local stack or a Ray plugin is unused, apart from the listed generic ones. Checked in a clean environment built from the new lock: all Ray modules import, 23 plugins register. The `BboxData` TODO and the items about bytetrack, insightface seeking and the xclip comment went with the code (`75fc36ec`).
 - [x] V7 Ray logs a request's inputs and parameters at DEBUG, not ERROR (`8b856055`).
 - [x] Player detection and tracking (`7d33cb1b`; `object_tracker` 0.5): new detector `yolox_sn_player_sahi` (YOLOX-L on the top-row tiles plus the whole frame, boxes cut by an inner tile border dropped, `detector/slicing.py`); GTA-Link can cut tracklets at player crossings (`tracker/crossings.py`) and re-link the pieces (`tracker/relink.py`), both on in the Deep-EIoU preset; GTA-Link's no-op `use_connect` removed. Tests: `tests/plugins/test_sliced_player_detector.py`, `tests/plugins/test_crossing_relink.py`.

@@ -39,7 +39,7 @@ docker compose exec backend python3 backend/src/backend/manage.py run_plugins \
   --plugin calibration_static_dlt --video_ids <video-uuid> --parameters '{"calibration_id": "<uuid>"}' --dry_run
 ```
 
-Synchronous inside the backend container; prints the result. `--dry_run` creates no `PluginRun`. This path doesn't validate the parameters.
+Synchronous inside the backend container; prints the result. `--dry_run` creates no `PluginRun`. The parameters go through the plugin's serializer (`PluginManager.run`), as from the UI: pass the request parameters (e.g. `request_parameters` of a run), not the expanded `parameters` stored with it.
 
 ## On the servers
 

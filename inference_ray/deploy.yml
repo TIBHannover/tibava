@@ -111,28 +111,6 @@ applications:
           uv:
             - pandas
 
-  - name: floodlight_convert
-    route_prefix: /floodlight_convert
-    import_path: inference_ray.main:app_builder
-    args:
-      model: floodlight_convert
-      data_path: /data
-      params: {}
-    deployments:
-      - name: Deployment
-        num_replicas: auto
-        autoscaling_config:
-          max_ongoing_requests: 2
-          initial_replicas: 0
-          min_replicas: 0
-          max_replicas: 1
-        ray_actor_options:
-          num_cpus: 1.0
-          num_gpus: 0.0
-        runtime_env:
-          uv:
-            - pandas
-  
   - name: posdata_convert
     route_prefix: /posdata_convert
     import_path: inference_ray.main:app_builder
