@@ -1,28 +1,44 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
 export CUDA_VISIBLE_DEVICES="{{ cuda_visible_devices }}"
-export TIBAVA_DATA={{ app_dir }}/data/
+export TIBAVA_DATA="{{ app_dir }}/data/"
 
-cd {{ app_dir }}
+cd "{{ app_dir }}"
+
+cleanup() {
+  trap - EXIT INT TERM
+  kill 0 2>/dev/null || true
+}
+trap cleanup EXIT INT TERM
+
+rm -rf "$TIBAVA_DATA/ray/session_"*
 
 # 1. Start Valkey in background
 apptainer exec --bind "$TIBAVA_DATA/redis/:/data" \
-    docker://valkey/valkey:8.1.1-alpine valkey-server --port {{ valkey_port }} &
+    docker://valkey/valkey:8.1.1-alpine valkey-server --port "{{ valkey_port }}" &
 
 # 2. Start Ray Head Daemon in background
 apptainer exec --bind "$TIBAVA_DATA/ray:/tmp,$TIBAVA_DATA/analyser/:/data,$TIBAVA_DATA/models/:/models/" \
-    --env HF_HOME=/models,NUMBA_CACHE_DIR=/tmp,HF_TOKEN={{ hf_token }} \
+    --env HF_HOME=/models,NUMBA_CACHE_DIR=/tmp,HF_TOKEN="{{ hf_token }}" \
     --no-home \
     --no-mount /etc/localtime \
     apptainer.sif \
     ray start --head \
-      --port={{ ray_port }} \
-      --dashboard-agent-listen-port={{ inference_ray_status_port }} --block &
+      --port="{{ ray_port }}" \
+      --dashboard-agent-listen-port="{{ inference_ray_status_port }}" --block &
+RAY_HEAD_PID=$!
 
-# 3. Wait for Ray GCS socket to open
+# 3. Wait for Ray head node to be healthy
 echo "Waiting for Ray head node to initialize..."
-until nc -z 127.0.0.1 {{ ray_port }}; do sleep 1; done
+until apptainer exec --bind "$TIBAVA_DATA/ray:/tmp" --no-home --no-mount /etc/localtime \
+      apptainer.sif ray health-check --address="127.0.0.1:{{ ray_port }}" >/dev/null 2>&1; do
+  if ! kill -0 "$RAY_HEAD_PID" 2>/dev/null; then
+    echo "Ray head node exited unexpectedly." >&2
+    exit 1
+  fi
+  sleep 1
+done
 
 # 4. Deploy Ray Serve application
 apptainer exec --bind "$TIBAVA_DATA/ray:/tmp,$TIBAVA_DATA/analyser/:/data,$TIBAVA_DATA/models/:/models/" \
@@ -34,7 +50,7 @@ apptainer exec --bind "$TIBAVA_DATA/ray:/tmp,$TIBAVA_DATA/analyser/:/data,$TIBAV
 
 # 5. Wait for Ray Serve HTTP endpoint to respond
 echo "Waiting for Ray Serve proxies to come up..."
-until nc -z 127.0.0.1 {{ inference_ray_port }}; do sleep 2; done
+until nc -z 127.0.0.1 "{{ inference_ray_port }}"; do sleep 2; done
 
 echo "########## starting main server"
 apptainer exec \
@@ -46,12 +62,11 @@ apptainer exec \
     python analyser/src/analyser/server.py \
         --config analyser/config.yml \
         -v \
-        --port {{ analyser_port }} \
-        --cache_valkey_host {{ valkey_host }} \
-        --cache_valkey_port {{ valkey_port }} \
-        --inference_ray_host {{ inference_ray_host }} \
-        --inference_ray_port {{ inference_ray_port }} \
-        --inference_ray_status_port {{ inference_ray_status_port }} &
+        --port "{{ analyser_port }}" \
+        --cache_valkey_host "{{ valkey_host }}" \
+        --cache_valkey_port "{{ valkey_port }}" \
+        --inference_ray_host "{{ inference_ray_host }}" \
+        --inference_ray_port "{{ inference_ray_port }}" \
+        --inference_ray_status_port "{{ inference_ray_status_port }}" &
 
-# Block unit execution so systemd tracks all background processes
 wait -n

@@ -50,6 +50,7 @@ deploy_analyser:
     INFERENCE_RAY_STATUS_PORT: 52365
     CUDA_VISIBLE_DEVICES: "0,1"
     SERVICE_NAME: "tibava_analyser.service"
+    BRANCH: release/latest
     # HF_TOKEN: "$HF_TOKEN"
   before_script:
     - "which ssh-agent || ( apt-get update -y && apt-get install openssh-client -y )"
@@ -62,7 +63,7 @@ deploy_analyser:
     - printf '%s\n' "$ANSIBLE_VAULT_PASSWORD" > /tmp/.vault_pass
     - chmod 600 /tmp/.vault_pass
   script:
-    - ansible-playbook -i inventory/tib_analyser.ini tib_analyser_deploy.yml --become --become-method=su -e ansible_become_password=${ROOT_PASSWORD} -e "HF_TOKEN=${HF_TOKEN}" -e "TMP_DIR=${TMP_DIR}" -e "APP_DIR=${APP_DIR}" -e "SCRIPT_NAME=${SCRIPT_NAME}" -e "ANALYSER_PORT=${ANALYSER_PORT}" -e "VALKEY_HOST=${VALKEY_HOST}" -e "VALKEY_PORT=${VALKEY_PORT}" -e "INFERENCE_RAY_HOST=${INFERENCE_RAY_HOST}" -e "INFERENCE_RAY_PORT=${INFERENCE_RAY_PORT}" -e "INFERENCE_RAY_STATUS_PORT=${INFERENCE_RAY_STATUS_PORT}" -e "CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES}" -e "SERVICE_NAME=${SERVICE_NAME}"  --vault-password-file /tmp/.vault_pass
+    - ansible-playbook -i inventory/tib_analyser.ini tib_analyser_deploy.yml --become --become-method=su -e ansible_become_password=${ROOT_PASSWORD} -e "BRANCH=${BRANCH}" -e "HF_TOKEN=${HF_TOKEN}" -e "TMP_DIR=${TMP_DIR}" -e "APP_DIR=${APP_DIR}" -e "ANALYSER_PORT=${ANALYSER_PORT}" -e "VALKEY_HOST=${VALKEY_HOST}" -e "VALKEY_PORT=${VALKEY_PORT}" -e "RAY_PORT=${RAY_PORT}" -e "INFERENCE_RAY_HOST=${INFERENCE_RAY_HOST}" -e "INFERENCE_RAY_PORT=${INFERENCE_RAY_PORT}" -e "INFERENCE_RAY_STATUS_PORT=${INFERENCE_RAY_STATUS_PORT}" -e "CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES}" -e "SERVICE_NAME=${SERVICE_NAME}" --vault-password-file /tmp/.vault_pass
   after_script:
     - rm -f /tmp/.vault_pass
   rules:
@@ -130,7 +131,7 @@ deploy_analyser_dev:
     - printf '%s\n' "$ANSIBLE_VAULT_PASSWORD" > /tmp/.vault_pass
     - chmod 600 /tmp/.vault_pass
   script:
-    - ansible-playbook -i inventory/tib_analyser_dev.ini tib_analyser_deploy.yml --become --become-method=su -e ansible_become_password=${ROOT_PASSWORD} -e "HF_TOKEN=${HF_TOKEN}" -e "TMP_DIR=${TMP_DIR}" -e "APP_DIR=${APP_DIR}" -e "SCRIPT_NAME=${SCRIPT_NAME}" -e "ANALYSER_PORT=${ANALYSER_PORT}" -e "VALKEY_HOST=${VALKEY_HOST}" -e "VALKEY_PORT=${VALKEY_PORT}" -e "INFERENCE_RAY_HOST=${INFERENCE_RAY_HOST}" -e "INFERENCE_RAY_PORT=${INFERENCE_RAY_PORT}" -e "INFERENCE_RAY_STATUS_PORT=${INFERENCE_RAY_STATUS_PORT}" -e "CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES}" -e "SERVICE_NAME=${SERVICE_NAME}"  --vault-password-file /tmp/.vault_pass
+    - ansible-playbook -i inventory/tib_analyser_dev.ini tib_analyser_deploy.yml --become --become-method=su -e ansible_become_password=${ROOT_PASSWORD} -e "BRANCH=${BRANCH}" -e "HF_TOKEN=${HF_TOKEN}" -e "TMP_DIR=${TMP_DIR}" -e "APP_DIR=${APP_DIR}" -e "ANALYSER_PORT=${ANALYSER_PORT}" -e "VALKEY_HOST=${VALKEY_HOST}" -e "VALKEY_PORT=${VALKEY_PORT}" -e "RAY_PORT=${RAY_PORT}" -e "INFERENCE_RAY_HOST=${INFERENCE_RAY_HOST}" -e "INFERENCE_RAY_PORT=${INFERENCE_RAY_PORT}" -e "INFERENCE_RAY_STATUS_PORT=${INFERENCE_RAY_STATUS_PORT}" -e "CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES}" -e "SERVICE_NAME=${SERVICE_NAME}" --vault-password-file /tmp/.vault_pass
   after_script:
     - rm -f /tmp/.vault_pass
   rules:
