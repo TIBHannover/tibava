@@ -262,17 +262,17 @@ def main():
     client = AnalyserClient(args.host, args.port)
 
     if args.task == "list_plugins":
-        result = client.list_plugins()
+        client.list_plugins()
     if args.task == "upload_file":
-        result = client.upload_file(args.path)
+        client.upload_file(args.path)
     if args.task == "run_plugin":
-        result = client.run_plugin(
+        client.run_plugin(
             args.plugin, json.loads(args.inputs), json.loads(args.parameters)
         )
     if args.task == "get_plugin_status":
-        result = client.get_plugin_status(args.id)
+        client.get_plugin_status(args.id)
     if args.task == "download_data":
-        result = client.download_data(args.id, args.path)
+        client.download_data(args.id, args.path)
 
     return 0
 

@@ -45,25 +45,13 @@ class TeamClustering(
     AnalyserPlugin,
     config=default_config,
     parameters={},
-    version="0.4",
+    version="0.5",
     requires=requires,
     provides=provides,
 ):
-    """ Team per player track (``plugins/team/clustering.py``):
+    """Team per player track (docs/components/inference/reid-and-teams.md, Team clustering).
 
-    1. the player tracks from the tracklets: entity id 0 (ball, untracked detections) and the ball rows are left
-       out, the referee tracks too with ``keep_referees`` (they keep object_tracker's class-based team), and the
-       bystander tracks with ``skip_bystanders`` (pitch_filter marks the tracks off the pitch so);
-    2. up to ``max_samples_per_track`` boxes per track, evenly spaced over the track, chosen from the geometry alone
-       (boxes below ``min_box_w`` x ``min_box_h`` px or outside the frame do not crop);
-    3. one decoding pass up to the last sampled frame: the sampled boxes are cropped (``roi_align``, as in
-       ``osnet_reid``), and get their colour feature and / or OSNet-AIN embedding (``hsv_only`` / ``embedding_only``);
-    4. median per track, KMeans (or HDBSCAN) into ``K`` clusters, the ``num_teams`` largest are the teams.
-
-    Output ``teams_data``: ``{frame_time_ms: {track_id: label}}`` for every frame of a clustered track, with label
-    0..num_teams-1 for a team (largest first) and -1 for no team (another cluster, or too few crops). The frontend
-    merge writes ``label + 3`` (``TeamId.TEAM_LEFT`` + label) and ``TeamId.BYSTANDER`` for -1 into the tracklets.
-    """
+    Output ``teams_data``: ``{frame_time_ms: {track_id: label}}``, label 0..num_teams-1 (largest first) or -1."""
 
     def __init__(self, config=None, **kwargs):
         super().__init__(config, **kwargs)
@@ -98,20 +86,26 @@ class TeamClustering(
                       | ({int(TeamId.BYSTANDER)} if cfg.get("skip_bystanders", True) else set()))
         device = "cuda" if torch.cuda.is_available() else "cpu"
 
+        reid = cfg.get("reid_model") or DEFAULT_REID_MODEL
+        use_stored = cfg.get("embedding_source", "tracker") == "tracker" and clusterer.embedding_only
+
+        with inputs["tracklets"] as tracklets_data:
+            # frame size the tracklet boxes are normalised by (object_tracker writes video.h / video.w)
+            fps, frame_h, frame_w = video_meta(json.loads(tracklets_data.meta_data or "{}"))
+            tracklets_by_time = json.loads(tracklets_data.bboxes)
+            stored = tracklets_data.load_track_embeddings() if use_stored else None
+        if use_stored:
+            logging.info(f"team_clustering: the tracker's {stored['model_name']} embeddings" if stored is not None
+                         else "team_clustering: the tracklets have no exported embeddings; embedding crops.")
+
         encoder = None
-        if clusterer.uses_embeddings:
-            reid = cfg.get("reid_model") or DEFAULT_REID_MODEL
+        if clusterer.uses_embeddings and stored is None:
             size = reid_input_size(reid["model_name"])
             if size and tuple(size) != crop_hw:
                 raise ValueError(f"team_clustering: {reid['model_name']} takes {size[1]}x{size[0]} crops "
                                  f"(crop_size_x / _y are {crop_hw[1]}x{crop_hw[0]}).")
             encoder = ReIDEncoder(reid["model_path"], device, model_name=reid["model_name"],
                                   amp=bool(cfg.get("reid_amp", False)))
-
-        with inputs["tracklets"] as tracklets_data:
-            # frame size the tracklet boxes are normalised by (object_tracker writes video.h / video.w)
-            fps, frame_h, frame_w = video_meta(json.loads(tracklets_data.meta_data or "{}"))
-            tracklets_by_time = json.loads(tracklets_data.bboxes)
 
         # -------> 1) player tracks per decoded frame: [(track_id, tlwh px)]
         frame_ids = _frame_ids(tracklets_by_time.keys(), fps)
@@ -123,91 +117,105 @@ class TeamClustering(
             if players:
                 frames[frame_ids[key]] = (key, players)
 
-        # -------> 2) sample from the geometry
-        track_occ = defaultdict(list)    # tid -> [(frame_id, row in frames[frame_id])]
-        for frame_id in sorted(frames):
-            players = frames[frame_id][1]
-            _, valid = roi_windows([b for _, b in players], (frame_h, frame_w), offsets, min_box_w, min_box_h)
-            for k, ((tid, _), ok) in enumerate(zip(players, valid)):
-                if ok:
-                    track_occ[tid].append((frame_id, k))
-        tasks = clusterer.sample(track_occ)
-        by_frame = defaultdict(list)     # frame_id -> positions in tasks
-        for i, (_, (frame_id, _)) in enumerate(tasks):
-            by_frame[frame_id].append(i)
-        n_tracks = len({tid for _, players in frames.values() for tid, _ in players})
-        logging.info(f"team_clustering: {n_tracks} player tracks in {len(frames)} frames, {len(track_occ)} with "
-                     f"crops; {len(tasks)} sampled crops in {len(by_frame)} frames.")
+        if stored is not None:
+            # -------> 2-3) the tracker's embeddings, no decoding
+            order, seen = [], set()  # tracks in order of first appearance
+            for frame_id in sorted(frames):
+                for tid, _ in frames[frame_id][1]:
+                    if tid not in seen:
+                        seen.add(tid)
+                        order.append(tid)
+            n_tracks = len(order)
+            track_features = clusterer.stored_track_features(stored, order)
+            abstained = f"{n_tracks - len(track_features)} tracks without an embedding"
+            self.update_callbacks(callbacks, progress=0.9)
+        else:
+            # -------> 2) sample from the geometry
+            track_occ = defaultdict(list)    # tid -> [(frame_id, row in frames[frame_id])]
+            for frame_id in sorted(frames):
+                players = frames[frame_id][1]
+                _, valid = roi_windows([b for _, b in players], (frame_h, frame_w), offsets, min_box_w, min_box_h)
+                for k, ((tid, _), ok) in enumerate(zip(players, valid)):
+                    if ok:
+                        track_occ[tid].append((frame_id, k))
+            tasks = clusterer.sample(track_occ)
+            by_frame = defaultdict(list)     # frame_id -> positions in tasks
+            for i, (_, (frame_id, _)) in enumerate(tasks):
+                by_frame[frame_id].append(i)
+            n_tracks = len({tid for _, players in frames.values() for tid, _ in players})
+            logging.info(f"team_clustering: {n_tracks} player tracks in {len(frames)} frames, {len(track_occ)} with "
+                         f"crops; {len(tasks)} sampled crops in {len(by_frame)} frames.")
 
-        # -------> 3) crop the samples while decoding; embeddings in batches
-        colors = [None] * len(tasks)
-        embeddings = [None] * len(tasks)
-        pending_idx, pending_crops = [], []
+            # -------> 3) crop the samples while decoding; embeddings in batches
+            colors = [None] * len(tasks)
+            embeddings = [None] * len(tasks)
+            pending_idx, pending_crops = [], []
 
-        def flush():
-            if pending_crops:
-                feats = encoder.embed_crops(torch.cat(pending_crops))
-                for i, feat in zip(pending_idx, feats):
-                    embeddings[i] = feat
-                pending_idx.clear()
-                pending_crops.clear()
+            def flush():
+                if pending_crops:
+                    feats = encoder.embed_crops(torch.cat(pending_crops))
+                    for i, feat in zip(pending_idx, feats):
+                        embeddings[i] = feat
+                    pending_idx.clear()
+                    pending_crops.clear()
 
-        last_frame = max(by_frame) if by_frame else -1
-        if last_frame >= 0:
-            with inputs["video"] as video_input_data:
-                with video_input_data.open_video() as f_video:
-                    video_decoder = VideoDecoder(
-                        f_video,
-                        fps=fps,
-                        extension=f".{video_input_data.ext}",
-                        ref_id=video_input_data.id,
-                    )
-                    last_reported = 0.0
-                    reached = -1
-                    for frame_id, frame_obj in enumerate(video_decoder):
-                        if frame_id > last_frame:
-                            break
-                        reached = frame_id
-                        ks = by_frame.get(frame_id)
-                        if not ks:
-                            continue
-                        img = frame_obj["frame"]  # HWC uint8 RGB
-                        if img.shape[:2] != (frame_h, frame_w):
-                            raise ValueError(f"team_clustering: decoded frame {img.shape[:2]} != the tracklets' "
-                                             f"frame {(frame_h, frame_w)}.")
-                        players = frames[frame_id][1]
-                        windows, _ = roi_windows([players[tasks[i][1][1]][1] for i in ks], (frame_h, frame_w), offsets)
-                        crops = roi_crops(img, windows, crop_hw, device)
-                        if clusterer.uses_color:
-                            crops_u8 = crops.round().clamp_(0, 255).to(torch.uint8).permute(0, 2, 3, 1).cpu().numpy()
-                            for i, crop in zip(ks, crops_u8):
-                                colors[i] = clusterer.color_feature(crop)
-                        if encoder is not None:
-                            pending_idx.extend(ks)
-                            pending_crops.append(crops)
-                            if len(pending_idx) >= encoder.batch_size:
-                                flush()
-                        now = time.time()
-                        if now - last_reported >= 1.0:
-                            last_reported = now
-                            self.update_callbacks(callbacks, progress=0.9 * (frame_id + 1) / (last_frame + 1))
-            if encoder is not None:
-                flush()
-            if reached < last_frame:
-                logging.warning(f"team_clustering: the video ended at frame {reached}, before the last sampled frame "
-                                f"{last_frame}; {sum(len(by_frame[f]) for f in by_frame if f > reached)} samples lost.")
-        self.update_callbacks(callbacks, progress=0.9)
+            last_frame = max(by_frame) if by_frame else -1
+            if last_frame >= 0:
+                with inputs["video"] as video_input_data:
+                    with video_input_data.open_video() as f_video:
+                        video_decoder = VideoDecoder(
+                            f_video,
+                            fps=fps,
+                            extension=f".{video_input_data.ext}",
+                            ref_id=video_input_data.id,
+                        )
+                        last_reported = 0.0
+                        reached = -1
+                        for frame_id, frame_obj in enumerate(video_decoder):
+                            if frame_id > last_frame:
+                                break
+                            reached = frame_id
+                            ks = by_frame.get(frame_id)
+                            if not ks:
+                                continue
+                            img = frame_obj["frame"]  # HWC uint8 RGB
+                            if img.shape[:2] != (frame_h, frame_w):
+                                raise ValueError(f"team_clustering: decoded frame {img.shape[:2]} != the tracklets' "
+                                                 f"frame {(frame_h, frame_w)}.")
+                            players = frames[frame_id][1]
+                            windows, _ = roi_windows([players[tasks[i][1][1]][1] for i in ks], (frame_h, frame_w), offsets)
+                            crops = roi_crops(img, windows, crop_hw, device)
+                            if clusterer.uses_color:
+                                crops_u8 = crops.round().clamp_(0, 255).to(torch.uint8).permute(0, 2, 3, 1).cpu().numpy()
+                                for i, crop in zip(ks, crops_u8):
+                                    colors[i] = clusterer.color_feature(crop)
+                            if encoder is not None:
+                                pending_idx.extend(ks)
+                                pending_crops.append(crops)
+                                if len(pending_idx) >= encoder.batch_size:
+                                    flush()
+                            now = time.time()
+                            if now - last_reported >= 1.0:
+                                last_reported = now
+                                self.update_callbacks(callbacks, progress=0.9 * (frame_id + 1) / (last_frame + 1))
+                if encoder is not None:
+                    flush()
+                if reached < last_frame:
+                    logging.warning(f"team_clustering: the video ended at frame {reached}, before the last sampled frame "
+                                    f"{last_frame}; {sum(len(by_frame[f]) for f in by_frame if f > reached)} samples lost.")
+            self.update_callbacks(callbacks, progress=0.9)
 
-        # -------> 4) per-track features, clustering
-        results = [(tid, clusterer.crop_feature(colors[i], embeddings[i])) for i, (tid, _) in enumerate(tasks)]
-        track_features = clusterer.track_features(results)
+            results = [(tid, clusterer.crop_feature(colors[i], embeddings[i])) for i, (tid, _) in enumerate(tasks)]
+            track_features = clusterer.track_features(results)
+            abstained = f"{sum(1 for f in results if f[1] is None)} of {len(results)} sampled crops abstained"
+
+        # -------> 4) clustering
         track_teams = clusterer.track_teams(track_features)
         if not track_features:
-            logging.warning("team_clustering: no track has enough usable crops; every track gets -1.")
+            logging.warning("team_clustering: no track has enough usable crops or embeddings; every track gets -1.")
         labels = [v for v in track_teams.values() if v >= 0]
         logging.info(f"team_clustering: {len(track_teams)} of {n_tracks} tracks clustered, team sizes "
-                     f"{np.bincount(np.array(labels, dtype=np.int32)).tolist() if labels else []}; "
-                     f"{sum(1 for f in results if f[1] is None)} of {len(results)} sampled crops abstained.")
+                     f"{np.bincount(np.array(labels, dtype=np.int32)).tolist() if labels else []}; {abstained}.")
 
         teams_mapping = {
             key: {tid: int(track_teams.get(tid, -1)) for tid, _ in players}

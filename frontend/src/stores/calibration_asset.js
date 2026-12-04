@@ -1629,18 +1629,8 @@ export const useCalibrationAssetStore = defineStore(
     // ----------------------------------------------------------------------------------------
     // Annotated frames
     //
-    // The clicks are kept per annotated frame, not on the objects: { [frame key]: { [object id]:
-    // [{x, y, z}, ...] } }. The frame the player sits on is the one being edited (activeFrameKey);
-    // the objects' videoCoordsRel are only a view of it, so everything that draws them keeps
-    // working unchanged. Jumping to another frame therefore no longer overwrites anything -- it
-    // shows that frame's clicks, or an empty frame to annotate.
-    //
-    // The backend pools every frame's clicks into one homography fit (tasks/calibration_static_dlt.py),
-    // so the gain of annotating several frames is coverage: a marker hidden behind a player in one
-    // frame can be placed in another. It assumes the camera does not move between those frames.
-    //
-    // Frame keys are the player's time in whole milliseconds, as a string. UNKNOWN_FRAME holds the
-    // clicks of assets saved before the time was recorded -- there is no frame to jump back to.
+    // Clicks per annotated frame: { [frame key]: { [object id]: [{x, y, z}, ...] } }, key = player time in whole ms;
+    // UNKNOWN_FRAME for assets saved before times were recorded (docs/components/frontend/data-stores.md, Calibration frames).
     const UNKNOWN_FRAME = "unknown";
     const frameKey = (time) =>
       time === null || time === undefined ? UNKNOWN_FRAME : String(Math.round(time));
@@ -2096,11 +2086,7 @@ export const useCalibrationAssetStore = defineStore(
       return projected;
     };
 
-    // The pitch lines projected into the video, and each calibration object's pitch position projected next to
-    // where it was clicked: lines and markers that sit on the painted ones show a good calibration.
-    // On by default -- in calibration mode the projected markings are the main feedback on
-    // whether a calibration is any good, so they are shown unless switched off. Entering
-    // calibration mode turns them back on, leaving it hides them (see AnalysisView).
+    // Projected pitch lines and markers, the main feedback on calibration quality; on whenever calibration mode is entered.
     const showPitchOverlay = ref(true);
     const togglePitchOverlay = () => {
       showPitchOverlay.value = !showPitchOverlay.value;

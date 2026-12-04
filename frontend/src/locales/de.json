@@ -9,7 +9,7 @@
     "login_title": "Noch kein Account?",
     "login_text": "Falls Sie noch keinen Account haben, können Sie oben rechts einen erstellen („Login“ → „Registrieren“) oder einen per E-Mail an {'xyz@123.de'} mit einer kurzen Beschreibung Ihres Anwendungszwecks anfordern.",
     "format_title": "Unterstützte Videoformate",
-    "format_text": "Bitte beachten Sie, dass SportVid derzeit nur die Analyse von MP4-Videodateien unterstützt, um lange Verarbeitungszeiten durch serverseitiges Transkodieren zu vermeiden."
+    "format_text": "SportVid akzeptiert die gängigen Videoformate (<b>mp4, mov, mkv, webm, avi, mts</b> und weitere). Jedes Video wird auf unserem Server konvertiert, bevor es abgespielt und analysiert werden kann; bei langen Videos dauert das eine Weile."
   },
   "terms_of_use": {
     "title": "Nutzungsbedingungen",
@@ -509,7 +509,7 @@
       "messages": {
         "quota_exceeded": "Ihr Speicherplatz ist aufgebraucht. Löschen Sie Videos oder Trackingdaten, um Platz zu schaffen.",
         "file_too_large": "Die Datei ist größer als für Ihr Konto erlaubt.",
-        "wrong_file_extension": "Dieser Dateityp wird nicht unterstützt. Videos müssen .mp4-, .mkv- oder .ogv-Dateien sein.",
+        "wrong_file_extension": "Dieser Dateityp wird nicht unterstützt. Erlaubt sind: .mp4, .m4v, .mov, .mkv, .webm, .avi, .mts, .m2ts, .ogv.",
         "downloading_error": "Die Datei konnte nicht auf dem Server gespeichert werden. Bitte versuchen Sie es erneut.",
         "unknown": "Der Upload ist fehlgeschlagen. Bitte versuchen Sie es erneut."
       }
@@ -527,10 +527,10 @@
         "validate": {
           "file_required": "Bitte wählen Sie eine Datei mit einer maximalen Dateigröße von {maxSize} aus",
           "file_exceeds": "Datei überschreitet die maximale Dateigröße von {maxSize}",
-          "file_format_invalid": "Datei liegt nicht im .mp4-Format vor."
+          "file_format_invalid": "Nicht unterstütztes Videoformat. Erlaubt sind: .mp4, .m4v, .mov, .mkv, .webm, .avi, .mts, .m2ts, .ogv."
         },
         "hint": "Maximale Dateigröße: {maxSize}",
-        "file": "Wählen Sie eine Videodatei [mp4]",
+        "file": "Wählen Sie eine Videodatei [mp4, mov, mkv, ...]",
         "video_title": "Videotitel",
         "success": "Video erfolgreich hochgeladen",
         "division": "Division auswählen",
@@ -773,6 +773,9 @@
         "ball_tracker_low_fps_hint": "Unter {min} fps läuft der Kalman-Ball-Tracker nicht. Es werden nur die rohen Ball-Detektionen ausgegeben: keine Glättung, ggf. mehrere Kandidaten pro Frame und keine Lückenfüllung.",
         "detector": "Detektor-Modell",
         "tracker": "Tracker",
+        "ball_detector": "Ball-Detektor",
+        "ball_detector_none": "Keiner",
+        "ball_detector_hint": "Verfolgt den Ball im selben Lauf mit eigenem Modell. Langsam: etwa 4 min pro Videominute.",
         "confidence_threshold": "Konfidenzschwelle",
         "batch_size": "Batch-Größe",
         "nms_thresh": "NMS-Schwelle",

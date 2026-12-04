@@ -1,12 +1,8 @@
 import { ref } from "vue";
 
 /**
- * Client-side tracking for a browser -> server file upload.
- *
- * Exposes a reactive percentage (0..100) and a smoothed estimate of the seconds still
- * remaining (null until it's meaningful, and again once the bytes are all sent and we
- * are just waiting on the server's response). Feed `onUploadProgress` straight to
- * axios; call `start()` right before the request and `finish()` in `finally`.
+ * Upload progress (0..100) and a smoothed ETA in seconds (null when not meaningful). Feed `onUploadProgress` to
+ * axios; call `start()` before the request and `finish()` in `finally`.
  */
 export function useUploadTracker() {
   const isUploading = ref(false);

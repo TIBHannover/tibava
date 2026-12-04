@@ -168,7 +168,9 @@ cython_debug/
 
 # Claude
 CLAUDE.md
-.claude/
+# Claude Code: personal settings and session state stay local; skills, hooks and shared settings are tracked
+.claude/settings.local.json
+.claude/worktrees/
 
 # Editor
 .vscode/

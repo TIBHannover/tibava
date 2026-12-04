@@ -2,7 +2,6 @@ import logging
 import os
 import shutil
 import uuid
-from random import random
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import models
@@ -10,6 +9,7 @@ from django.db.models.signals import post_delete
 from django.dispatch import receiver
 
 from backend.utils import media_dir_to_file, media_path_to_file
+from backend.utils.upload import VIDEO_EXTENSIONS
 from backend.utils.color import rgb_to_hex, random_rgb
 from data import DataManager
 from .managers import SportVidUserManager
@@ -188,7 +188,7 @@ class Video(models.Model):
                 timeline.clone(
                     video=new_video_db, include_annotations=include_annotations
                 )
-        return new_video_db  # FIXME
+        return new_video_db
 
 
 class TrackingData(models.Model):
@@ -227,18 +227,14 @@ class TrackingData(models.Model):
 
 @receiver_with_multiple_senders(signal=post_delete, senders=[Video,TrackingData])
 def delete_file(sender, instance, **kwargs):
-    """Remove the files of a deleted video or tracking data upload.
-
-    Runs for every delete, including cascades (deleting a user), the admin and the shell,
-    so it removes everything the row owned: for a video also the converted archive and the
-    HLS folder, which the video/delete view used to be the only one to remove.
-    """
+    """Remove the files of a deleted video or tracking data upload, for every delete path (cascades, admin, shell),
+    including a video's archive and HLS folder."""
     id_hex = instance.id.hex
     logger.info("Deleting file(s) of %s %s", sender.__name__, id_hex)
     extensions = {instance.ext}
     if sender == Video:
         # the upload (original extension) and what the conversion made of it
-        extensions |= {".mp4", ".mkv", ".ogv", ".tar.gz", ".tar.gz.partial"}
+        extensions |= {*VIDEO_EXTENSIONS, ".tar.gz", ".tar.gz.partial"}
     for ext in extensions:
         if not ext:
             continue  # an empty extension would address the HLS folder, not a file
@@ -308,22 +304,14 @@ class PluginRun(models.Model):
     # produced the results. Empty for runs from before migration 0065.
     parameters = models.JSONField(blank=True, null=True)
     provenance = models.JSONField(blank=True, null=True)
-    # The parameters as they were submitted, before validation. `parameters` cannot be validated
-    # again (serializers add server-side values such as checkpoints), so a run that is started
-    # again after an interruption is validated from these. Null for runs with uploaded files,
-    # which cannot be started again, and for runs from before migration 0072.
+    # The parameters as submitted, before validation; a re-queued run is validated from these. Null for runs with
+    # uploaded files (they can't be started again) and runs from before migration 0072.
     request_parameters = models.JSONField(blank=True, null=True)
     # why the run ended in ERROR: {"type": "<snake_case>", "message": ..., "details": {...}}
     # (backend.utils.task.TaskFailure); {"type": "internal_error"} for unexpected errors
     failure_reason = models.JSONField(blank=True, null=True)
-    # What a run that got through actually did, when that is more than its type says. Set by the task:
-    # {"variant": "<snake_case>", "details": {...}, "notices": [{"type", "message", "details"}, ...]}.
-    # "variant" names the method the run ended up with (e.g. calibration_lens_solve falling back to
-    # "no_lens"), "notices" are hints/warnings for a successful run, in the shape of failure_reason so
-    # the frontend translates both alike. Null for runs that have nothing to add.
+    # What a successful run actually did, when that is more than its type says (docs/components/backend/plugin-runs.md, Run outcome).
     outcome = models.JSONField(blank=True, null=True)
-    # TODO: Consider adding db_index=True to task_id if we ever query by it, and
-    # optionally add a validator for Celery task ID format.
     task_id = models.CharField(max_length=256, blank=True, null=True) # associate PluginRun DB entry with Celery run_plugin task.
     
     STATUS_UNKNOWN = "U"
@@ -882,9 +870,7 @@ class CalibrationAssets(models.Model):
     # RMS error (metres on the pitch) of the point correspondences under the homography; these
     # are the points it was fitted on, so it is a lower bound (always 0 with exactly 4 points)
     reprojection_error = models.FloatField(blank=True, null=True)
-    # Which of this asset's Calibrations the four fields above mirror, i.e. the one everything
-    # downstream (the overlay, KPI computation, position data) works with. Every run over the
-    # asset adds one and becomes the active one; the user can switch back (views/calibration_assets.py: CalibrationActivate).
+    # The Calibration the four fields above mirror, i.e. the active one that everything downstream uses.
     active_calibration = models.ForeignKey(
         "Calibration",
         blank=True,
@@ -922,12 +908,8 @@ class CalibrationAssets(models.Model):
 
 
 class Calibration(models.Model):
-    """One calibration of a CalibrationAssets, as computed by one plugin run.
-
-    The asset holds the clicked points; each run over it (DLT+RANSAC with or without a lens profile, or with a
-    lens solved from the video) fits its own homography from them. Keeping them all is what lets the user
-    compare the variants and pick one, instead of only ever seeing the last run's result.
-    """
+    """One calibration of a CalibrationAssets, as computed by one plugin run; all are kept so the user can compare
+    and pick (docs/components/backend/calibration.md, Calibrations)."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     calibration_asset = models.ForeignKey(
         CalibrationAssets, on_delete=models.CASCADE, related_name="calibrations"
@@ -942,17 +924,14 @@ class Calibration(models.Model):
     lens_intrinsics = models.JSONField(blank=True, null=True)
     camera_pose = models.JSONField(blank=True, null=True)
     reprojection_error = models.FloatField(blank=True, null=True)
-    # Set when the homography was fitted on the raw (not undistorted) clicks because no lens could be used: why,
-    # as {"type", "message", "details"} (the shape of PluginRun.failure_reason, so the frontend translates both
-    # alike). Shown to the user as a hint that the calibration is probably less precise. Null with a lens.
+    # Why the homography was fitted on the raw clicks (no usable lens), shaped like PluginRun.failure_reason.
+    # Shown to the user as a precision hint. Null with a lens.
     lens_notice = models.JSONField(blank=True, null=True)
 
     class Meta: ordering = ["-date"]
 
     def to_dict(self, **kwargs):
-        # The homography and the full lens snapshot are left out: of all the calibrations of an asset only the
-        # active one is applied, and it is mirrored onto the asset itself. This is what the picker needs to
-        # tell them apart.
+        # Without homography and lens snapshot: only the active calibration is applied (and mirrored onto the asset).
         lens = self.lens_intrinsics or {}
         return {
             "id": self.id.hex,
@@ -980,11 +959,8 @@ class PointCorrespondence(models.Model):
     active = models.BooleanField(default=False)
     comp_area_coords_rel = models.JSONField(default=list)
     video_coords_rel = models.JSONField(default=list)
-    # The video time (ms) this object was clicked at. An asset may be annotated on several frames --
-    # one row per (object, annotated frame), plus one row with no clicks for an object that was never
-    # placed. Null for assets annotated before frames were recorded, and for those unplaced rows.
-    # All frames' clicks are pooled into one homography fit (tasks/calibration_static_dlt.py), which
-    # only holds for a camera that does not move between the annotated frames.
+    # The video time (ms) this object was clicked at; one row per (object, annotated frame). Null for unplaced rows
+    # and older assets. See docs/components/backend/calibration.md (Annotated frames).
     time = models.FloatField(blank=True, null=True)
 
     def to_dict(self):

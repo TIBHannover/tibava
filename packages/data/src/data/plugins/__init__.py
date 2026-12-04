@@ -2,7 +2,6 @@ from .annotation_data import Annotation, AnnotationData
 from .audio_data import AudioData
 from .video_data import VideoData
 from .image_data import ImageData, ImagesData
-from .image_data import ImageData
 from .hist_data import HistData
 from .rgb_data import RGBData
 from .cluster_data import ClusterData, Cluster

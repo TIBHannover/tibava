@@ -1,4 +1,3 @@
-import logging
 import numpy as np
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple, Set
@@ -20,25 +19,8 @@ class GlobalTrackState:
 
 
 class GlobalIDManager:
-    """
-    Lifecycle manager on top of ProtoGallery.
-
-    ProtoGallery acts as an appearance storage:
-      - prototype: Dict[int, np.ndarray]
-      - cache: Dict[int, deque]
-      - last_seen: Dict[int, int]
-
-    This manager adds:
-      - tracker_id <-> global_id mapping
-      - active / lost / retired states
-      - re-entry matching to lost IDs
-      - one-to-one assignment over candidate subsets
-
-    ``keep_tracker_binding``: a tracker id keeps its global id while that id is lost (not once retired), so a
-    track that reappears after more than ``active_ttl`` frames continues its id instead of having to win a
-    re-entry match. ReID then only merges new tracker ids into identities and never splits a tracker's track;
-    an offline tracker (GTA-Link) outputs long tracks with gaps that the default would split.
-    """
+    """Global-id lifecycle on top of ProtoGallery: tracker <-> global id mapping, active / lost / retired states,
+    re-entry matching. See docs/components/inference/reid-and-teams.md (Global-id manager)."""
     def __init__(
         self,
         gallery,

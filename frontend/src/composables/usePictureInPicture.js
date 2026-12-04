@@ -6,27 +6,8 @@ const PIP_MARGIN = 24;
 const PIP_DRAG_THRESHOLD = 4; // px of pointer movement before a press counts as a drag, not a click
 
 /**
- * Floating, draggable & resizable "picture-in-picture" panel for a card's
- * main visual (video, top-view pitch, ...). This only owns the panel's own
- * state (position/size, open/closed, drag & resize handling) -- the
- * component using it is responsible for:
- *  - actually teleporting its DOM into the panel via
- *    `<Teleport to="body" :disabled="!isPip">`, styled with `panelStyle`.
- *  - calling `open(rootEl, contentEl)` right before switching to PiP, and
- *    binding `lastCardContentHeight` as a fixed height on whatever
- *    placeholder replaces its content in the card -- so the card doesn't
- *    grow/shrink just because the content left it.
- *  - re-measuring its own content through `measure(el)` (on
- *    loadedmetadata/resize/fullscreenchange/etc, same as it already would
- *    without PiP) and writing the result to its own shared store *only*
- *    when not in PiP -- `measure()` keeps the PiP-local `contentSize` (read
- *    while floating instead) up to date on its own, so resizing the panel
- *    never leaks into layout state other cards read.
- *  - marking every one of its own clickable elements (list items, canvas,
- *    controls, ...) with a `pip-no-drag` class, so a press there always
- *    just clicks instead of also dragging the panel.
- *  - passing an `onResize` callback that re-measures its content -- called
- *    both after a resize-drag and once PiP is entered/exited.
+ * Floating, draggable and resizable picture-in-picture panel for a card's main visual; owns only the panel state.
+ * What the using component must do: docs/components/frontend/analysis-view.md (Picture-in-picture).
  */
 export function usePictureInPicture({ onResize } = {}) {
   const isPip = ref(false);
@@ -49,11 +30,7 @@ export function usePictureInPicture({ onResize } = {}) {
     pipRect.top = Math.min(Math.max(0, pipRect.top), window.innerHeight - pipRect.height);
   };
 
-  // rootEl: the node that's actually teleported -- measured for the
-  // placeholder's pinned height, since that's the exact box leaving the
-  // card. contentEl: the element whose own aspect ratio should drive the
-  // panel's *initial* size (defaults to rootEl; pass something more precise
-  // -- e.g. a <video>, not its wrapper -- when the two can differ).
+  // rootEl: the teleported node (measured for the placeholder); contentEl: sets the initial aspect ratio (default rootEl).
   const open = (rootEl, contentEl = rootEl) => {
     const rootRect = rootEl?.getBoundingClientRect();
     if (rootRect && rootRect.height > 0) {
@@ -77,11 +54,7 @@ export function usePictureInPicture({ onResize } = {}) {
     isPip.value = false;
   };
 
-  // Measures `el`'s current box. While in PiP this also updates the
-  // PiP-local `contentSize` (so this component's own overlay/canvas keeps
-  // following the floating panel's size); the caller still decides what to
-  // do with the return value while docked (normally: write it to its own
-  // store).
+  // Measures `el`; while in PiP it also updates the panel-local contentSize.
   const measure = (el) => {
     if (!el) return null;
     const rect = el.getBoundingClientRect();

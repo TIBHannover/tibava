@@ -1,8 +1,8 @@
 from inference_ray.plugin import AnalyserPlugin, AnalyserPluginManager
-from data import ScalarData, ListData
+from data import ScalarData
 from data import DataManager, Data
 
-from typing import Callable, Optional, Dict
+from typing import Callable, Dict
 
 import logging
 import numpy as np

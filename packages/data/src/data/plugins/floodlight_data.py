@@ -1,4 +1,3 @@
-import json
 import numpy.typing as npt
 import numpy as np
 
@@ -14,8 +13,8 @@ from interface import analyser_pb2
 class FloodlightData(Data):
     type: str = field(default="FloodlightData")
     tracking_data_id: str = None
-    meta_data: str = None  # TODO
-    xy_pos: npt.NDArray = None  # TODO
+    meta_data: str = None
+    xy_pos: npt.NDArray = None
  
     def load(self) -> None:
         super().load()

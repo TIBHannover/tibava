@@ -10,7 +10,7 @@ hard=False -> Nichterfuellung ergibt nur WARN (z.B. bei noch nicht
               verifizierten Metriknamen oder geteilter GPU)
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Callable, Iterable, List, Optional
 
 import requests
@@ -103,25 +103,25 @@ ENV = cfg.ENV_LABEL
 CONTAINERS = f'name=~"{cfg.DEV_CONTAINER_REGEX}"'
 
 
+def window_increase(selector: str) -> str:
+    """Anstieg eines Counters im Fenster, inkl. Serien, die erst im Fenster entstehen (tests/e2e/README.md, Ergebnis)."""
+    return (
+        f"(sum(increase({selector}[{{w}}s])) or vector(0))"
+        f" + (sum({selector} unless {selector} offset {{w}}s) or vector(0))"
+    )
+
+
 def precheck_query(selector: str) -> str:
     # min: ein einziges ausgefallenes Target (z.B. einer der Ray-Ports) reicht fuer "nicht UP"
     return f"min({selector})"
 
 
 def ray_app_checks(ray_apps: Iterable[str]) -> List[Check]:
-    """Je Ray-Serve-Application ein harter Nachweis, dass sie im Fenster Requests bekam.
-
-    Der allgemeine Request-Zaehler reicht dafuer nicht: Am 2026-11-12 war er > 0, obwohl
-    kein Plugin lief, weil schon Upload/HLS den thumbnail_generator aufruft. Das Label
-    `application` ist dasselbe, nach dem das Ray-Serve-Dashboard filtert.
-    """
+    """Je Ray-Serve-Application ein harter Nachweis, dass sie im Fenster Requests bekam (tests/e2e/README.md, Ergebnis)."""
     return [
         Check(
             name=f"Ray Serve Requests {app}",
-            query=(
-                "sum(increase(ray_serve_num_http_requests_total"
-                f'{{{ENV},application="{app}"}}[{{w}}s]))'
-            ),
+            query=window_increase(f'ray_serve_num_http_requests_total{{{ENV},application="{app}"}}'),
             expect=_gt0,
             expectation="> 0",
         )
@@ -133,7 +133,7 @@ def default_checks(ray_apps: Iterable[str] = ()) -> List[Check]:
     return ray_app_checks(ray_apps) + [
         Check(
             name="Ray Serve HTTP-Requests",
-            query=f"sum(increase(ray_serve_num_http_requests_total{{{ENV}}}[{{w}}s]))",
+            query=window_increase(f"ray_serve_num_http_requests_total{{{ENV}}}"),
             expect=_gt0,
             expectation="> 0",
             # Weich: zaehlt alle dev-Applications, auch die des Uploads (thumbnail_generator).
@@ -143,14 +143,14 @@ def default_checks(ray_apps: Iterable[str] = ()) -> List[Check]:
         ),
         Check(
             name="Ray Serve HTTP-Fehler",
-            query=f"sum(increase(ray_serve_num_http_error_requests_total{{{ENV}}}[{{w}}s]))",
+            query=window_increase(f"ray_serve_num_http_error_requests_total{{{ENV}}}"),
             expect=_eq0,
             expectation="== 0",
             empty_as_zero=True,
         ),
         Check(
             name="Ray Serve Deployment-Fehler",
-            query=f"sum(increase(ray_serve_deployment_error_counter_total{{{ENV}}}[{{w}}s]))",
+            query=window_increase(f"ray_serve_deployment_error_counter_total{{{ENV}}}"),
             expect=_eq0,
             expectation="== 0",
             empty_as_zero=True,
@@ -198,22 +198,21 @@ def default_checks(ray_apps: Iterable[str] = ()) -> List[Check]:
         ),
         Check(
             name="Celery Tasks erfolgreich",
-            query=f"sum(increase(celery_task_succeeded_total{{{ENV}}}[{{w}}s]))",
+            query=window_increase(f"celery_task_succeeded_total{{{ENV}}}"),
             expect=_gt0,
             expectation="> 0",
         ),
         Check(
             name="Celery Tasks fehlgeschlagen",
-            query=f"sum(increase(celery_task_failed_total{{{ENV}}}[{{w}}s]))",
+            query=window_increase(f"celery_task_failed_total{{{ENV}}}"),
             expect=_eq0,
             expectation="== 0",
             empty_as_zero=True,
         ),
         Check(
             name="Django 5xx",
-            query=(
-                "sum(increase(django_http_responses_total_by_status_total"
-                f'{{job="sportvid_backend_dev",status=~"5.."}}[{{w}}s]))'
+            query=window_increase(
+                'django_http_responses_total_by_status_total{job="sportvid_backend_dev",status=~"5.."}'
             ),
             expect=_eq0,
             expectation="== 0",
@@ -222,7 +221,7 @@ def default_checks(ray_apps: Iterable[str] = ()) -> List[Check]:
         ),
         Check(
             name="OOM-Kills dev (cAdvisor)",
-            query=f"sum(increase({cfg.OOM_METRIC}{{{CONTAINERS}}}[{{w}}s]))",
+            query=window_increase(f"{cfg.OOM_METRIC}{{{CONTAINERS}}}"),
             expect=_eq0,
             expectation="== 0",
             empty_as_zero=True,

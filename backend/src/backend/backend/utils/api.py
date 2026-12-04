@@ -1,16 +1,5 @@
-"""Authentication, JSON bodies and error status codes for every API view, in one place.
-
-ADR 0005 (decisions 2 and 3), rules T1 and T13. A view subclasses `ApiView` instead of
-`django.views.View` and gets:
-
-- login required (401 `not_authenticated`), unless the class sets `public = True`;
-- for POST, the JSON body as `request.data` (400 `wrong_request_body` if it isn't a JSON
-  object); upload and form views set `json_body = False` and read `request.POST`/`FILES`;
-- an uncaught exception answers 500 `internal_error` and is logged;
-- every error response `{"status": "error", "type": ...}` gets the status code that
-  ERROR_STATUS gives its type; errors without a type are server errors (500).
-
-Function views use the `api_function` decorator, which does the same.
+"""Authentication, JSON bodies and error status codes for every API view (``ApiView``, ``api_function``).
+ADR 0005, rules T1 and T13; what a view gets: docs/components/backend/api-and-logging.md (ApiView).
 """
 import json
 import logging

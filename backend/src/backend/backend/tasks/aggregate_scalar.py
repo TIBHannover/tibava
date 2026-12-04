@@ -1,7 +1,7 @@
 import logging
 from django.db import transaction
 from django.conf import settings
-from typing import Dict, List
+from typing import Dict
 
 from backend.models import (
     PluginRun,
@@ -11,7 +11,7 @@ from backend.models import (
 )
 from backend.plugin_manager import PluginManager
 from backend.utils.task import Task
-from data import DataManager, ListData
+from data import DataManager
 from ..utils.analyser_client import TaskAnalyserClient
 
 

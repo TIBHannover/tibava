@@ -52,6 +52,7 @@ def assert_cleaned_up(video, enqueued_tasks):
 
 
 def test_conversion_finishes_done_and_schedules_the_thumbnail(video, conversion, enqueued_tasks, log):
+    """The undisturbed run, for comparison: DONE, archived, and the thumbnail and camera-motion runs scheduled."""
     ffmpeg, watcher = conversion
 
     convert_video_to_hls(video.id.hex, video.ext)
@@ -66,6 +67,7 @@ def test_conversion_finishes_done_and_schedules_the_thumbnail(video, conversion,
 
 
 def test_conversion_lines_carry_the_video_id(video, conversion, log_lines):
+    """The cancel line carries video_id, so it can be found in the logs."""
     delete(video)
     convert_video_to_hls(video.id.hex, video.ext)
 
@@ -73,6 +75,7 @@ def test_conversion_lines_carry_the_video_id(video, conversion, log_lines):
 
 
 def test_video_deleted_before_the_task_starts(video, conversion, enqueued_tasks, log):
+    """FFmpeg is never started and nothing is logged as an error."""
     ffmpeg, _ = conversion
     delete(video)
 
@@ -118,6 +121,7 @@ def test_video_deleted_while_encoding(video, conversion, enqueued_tasks, log, ca
 
 
 def test_video_deleted_while_packing(video, conversion, monkeypatch, enqueued_tasks, log):
+    """A delete after encoding, while the archive is written, is a cancellation too."""
     monkeypatch.setattr(convert_video, "probe_media_start", lambda path: delete(video) or 0.0)
 
     assert convert_video_to_hls(video.id.hex, video.ext) is None
@@ -142,6 +146,7 @@ def test_files_removed_under_the_task_count_as_cancelled(video, conversion, monk
 
 
 def test_a_real_failure_still_fails(video, conversion, monkeypatch, log):
+    """Counterpart: a conversion failure that has nothing to do with a delete still ends in ERROR and logs one error."""
     monkeypatch.setattr(convert_video, "probe_media_start", lambda path: 5.0)
 
     with pytest.raises(RuntimeError, match="out of sync"):

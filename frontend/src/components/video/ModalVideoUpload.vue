@@ -38,6 +38,7 @@
               v-model="video.file"
               :rules="[validateFile]"
               :label="$t('modal.video.upload.file')"
+              :accept="VIDEO_EXTENSIONS.join(',')"
               prepend-icon="mdi-movie-filter"
               class="mt-2"
               density="comfortable"
@@ -243,6 +244,9 @@ const emit = defineEmits();
 
 const { t } = useI18n();
 
+// keep in sync with VIDEO_EXTENSIONS in backend/utils/upload.py
+const VIDEO_EXTENSIONS = [".mp4", ".m4v", ".mov", ".mkv", ".webm", ".avi", ".mts", ".m2ts", ".ogv"];
+
 const video = ref({
   title: null,
   file: null,
@@ -388,7 +392,7 @@ const validateFile = (file) => {
       maxSize: sizeInWords(userStore.maxVideoSize),
     });
   }
-  if (!file.name.endsWith(".mp4")) {
+  if (!VIDEO_EXTENSIONS.some((ext) => file.name.toLowerCase().endsWith(ext))) {
     fileValid.value = false;
     return t("modal.video.upload.validate.file_format_invalid");
   }

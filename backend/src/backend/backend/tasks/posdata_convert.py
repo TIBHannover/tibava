@@ -2,7 +2,7 @@ import os
 import logging
 from django.db import transaction
 from django.conf import settings
-from typing import Dict, List, Callable
+from typing import Dict
 
 from backend.models import (
     PluginRun, 
@@ -10,9 +10,8 @@ from backend.models import (
     TrackingData
 )
 from backend.plugin_manager import PluginManager
-from backend.utils import media_path_to_file
 from backend.utils.task import Task
-from data import DataManager, Data
+from data import DataManager
 from ..utils.analyser_client import TaskAnalyserClient
 
 
@@ -55,7 +54,6 @@ class PosDataConvert(Task):
             plugin_run.tracking_data = tracking_data_db
             plugin_run.save()
 
-        # TODO: should we rather transfer binaries instead of using the FSHandler?
         tracking_data_ = self.upload_td(client, tracking_data_db.file.hex, tracking_data_db.ext)  # uses the FSHandler, file is zipped before transfer
 
         input_dict = {"tracking_data": tracking_data_}

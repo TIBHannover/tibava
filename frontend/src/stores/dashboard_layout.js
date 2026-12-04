@@ -75,12 +75,7 @@ function packRowsPure(cells, widths) {
   return rows;
 }
 
-// Pure: computes what the layout would look like if `cellId` were moved to
-// `targetIndex` in the flat, row-major cell order (interpreted against that
-// order *before* removal) — without mutating `layout`. Used for a
-// non-committing live-drag preview; the actual move still goes through
-// `moveCell` on drop. `shrinkToFit`/`forceFullWidth` mirror moveCell's
-// options, so the preview matches what dropping there will actually produce.
+// Pure preview of moveCell(cellId, targetIndex, options) for the live drag; doesn't mutate `layout`.
 export function previewReorderedLayout(
   layout,
   cellId,
@@ -366,18 +361,8 @@ export const useDashboardLayoutStore = defineStore(
       row.cells[0].width = 1;
     }
 
-    // Reorders the grid by moving `cellId` to `targetIndex` in the flat,
-    // row-major cell order, then repacks rows/widths around that order.
-    // `targetIndex` is interpreted against the flat list *before* removal.
-    // Video can be moved like any other tile — it just can't be removed
-    // (see removeWidget). `shrinkToFit` narrows a full-width group cell back
-    // to width 1 before repacking — set by callers when the drop explicitly
-    // targets a spot beside an existing cell, so it actually lands there
-    // instead of claiming a row of its own. `forceFullWidth` is the reverse:
-    // widens a group cell to width 2 before repacking, for a drop that
-    // explicitly targets the *center* of an existing cell — so it takes over
-    // that whole row in one gesture instead of landing at half width and
-    // needing a separate manual expand afterwards.
+    // Moves `cellId` to `targetIndex` (row-major order before removal) and repacks; `shrinkToFit` / `forceFullWidth`
+    // first set a group cell's width to 1 / 2 (drop beside vs. onto the middle of a cell). Video can't be removed.
     function moveCell(cellId, targetIndex, { shrinkToFit = false, forceFullWidth = false } = {}) {
       const flat = layout.value.rows.flatMap((row) => row.cells);
       const fromIdx = flat.findIndex((c) => c.id === cellId);

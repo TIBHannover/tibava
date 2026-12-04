@@ -593,12 +593,7 @@ const resizeObserver = new ResizeObserver(() => {
 onMounted(() => {
   window.addEventListener("resize", measureImage);
 });
-// The <img> only exists once position data has loaded (this whole branch is
-// behind a v-else on hasPositionData, see template) — on a reload that can
-// resolve well after this component's own onMounted already ran, so
-// attaching the observer there (guarded on topViewElement.value) could
-// silently no-op and never actually attach. Watching the ref instead reacts
-// whenever the element actually (dis)appears, whether at mount or later.
+// Watch the ref: the <img> appears only once position data has loaded, possibly after onMounted.
 watch(
   topViewElement,
   (el, oldEl) => {

@@ -1,22 +1,6 @@
-"""Correlation IDs on log records (ADR 0006 decision 4).
+"""Correlation IDs on log records (ADR 0006 decision 4): ``log_context(...)`` and ``log_event(...)``. Usage: docs/components/backend/api-and-logging.md (Logging).
 
-Code that works on one video, plugin run or analyser job binds its IDs once:
-
-    with log_context(video_id=video_id_hex, task_id=self.request.id):
-        ...
-
-and every record logged inside the block, from any module, ends in
-` video_id=... task_id=...` (logfmt). The context is a contextvar, so it belongs to one
-thread (celery's thread pool, gunicorn's gthread workers) and doesn't leak into other
-tasks or requests. A new thread starts without it; start the thread with
-`contextvars.copy_context().run` to keep the caller's IDs (see cancellation_watcher).
-
-Events that carry their own fields are logged with log_event():
-
-    log_event(logger, "plugin_run.cancel", plugin_run_id=run_id, stage="queued", revoked=True)
-
-This module is loaded by the LOGGING config (ContextFormatter), before the apps are
-ready, so it must not import Django models.
+Loaded by the LOGGING config before the apps are ready, so it must not import Django models.
 """
 import contextvars
 import json

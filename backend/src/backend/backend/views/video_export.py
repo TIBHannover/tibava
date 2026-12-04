@@ -1,7 +1,5 @@
 import json
 import logging
-import traceback
-import logging
 import sys
 import io
 import csv
@@ -10,15 +8,13 @@ import zipfile
 import pandas as pd
 import numpy as np
 from dataclasses import dataclass
-from django.views import View
 from django.http import JsonResponse
 from django.conf import settings
 from enum import Enum
 from io import StringIO
-from typing import List, Tuple
+from typing import List
 from pympi.Elan import Eaf, to_eaf
 
-from backend.utils.color import get_closest_color
 from backend.models import (
     Video,
     Timeline,
@@ -305,16 +301,11 @@ class VideoExport(ApiView):
             )
 
     def export_merged_csv(self, parameters, video_db):
-        include_category = parameters.get("include_category", True)
-        use_timestamps = parameters.get("use_timestamps", True)
         use_seconds = parameters.get("use_seconds", True)
-        merge_timeline = parameters.get("merge_timeline", True)
-        split_places = parameters.get("split_places", False)
         import time
 
         t = time.time()
         start_time = time.time()
-        # TODO timeline selection
         time_segments = self.get_segment_times_from_timeline(video=video_db)
 
         cols = []
@@ -605,7 +596,7 @@ class VideoExport(ApiView):
         for timeline_db in Timeline.objects.filter(video=video_db):
             tier = timeline_db.name
 
-            # ignore timelines with the same name TODO: check if there is a better way
+            # ignore timelines with the same name
             if tier in list(eaf.tiers.keys()):
                 continue
             eaf.add_tier(tier_id=tier)
@@ -660,7 +651,6 @@ class VideoExport(ApiView):
                     start_time = int(segment_db.start * 1000)
                     end_time = int(segment_db.end * 1000)
                     # print(f"{start_time} - {end_time}")
-                    # TODO: check why this occurs
                     if start_time == end_time:
                         continue
                     annotations = []
@@ -717,7 +707,7 @@ class VideoExport(ApiView):
                 if isinstance(request.POST.get("parameters"), str):
                     try:
                         input_parameters = json.loads(request.POST.get("parameters"))
-                    except:
+                    except Exception:
                         return JsonResponse(
                             {"status": "error", "type": "wrong_request_body"}
                         )

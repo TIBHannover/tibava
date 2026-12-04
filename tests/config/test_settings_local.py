@@ -41,11 +41,13 @@ def load_settings(env, extra_code=""):
 
 
 def test_local_development_settings():
+    """The tracked .env alone starts a working local backend: the compose database, plain-HTTP cookies, and the
+    frontend dev server (localhost:8080) allowed to call it."""
     result = load_settings(LOCAL_ENV)
     assert result.returncode == 0, result.stderr
     s = json.loads(result.stdout.strip().splitlines()[-1])
-    assert s["db"] == {"NAME": "sportvid", "USER": "postgres", "PASSWORD": "postgres", "HOST": "postgres", "PORT": 5432} or \
-        s["db"] == {"NAME": "sportvid", "USER": "postgres", "PASSWORD": "postgres", "HOST": "postgres", "PORT": "5432"}
+    db = {**s["db"], "PORT": str(s["db"]["PORT"])}  # Django accepts the port as int or str
+    assert db == {"NAME": "sportvid", "USER": "postgres", "PASSWORD": "postgres", "HOST": "postgres", "PORT": "5432"}
     assert (s["session_secure"], s["csrf_secure"]) == (False, False)  # local runs over plain HTTP
     assert {"localhost", "127.0.0.1", "backend"} <= set(s["allowed_hosts"])
     assert "http://localhost:8080" in s["cors"] and "http://localhost:8080" in s["csrf_trusted"]

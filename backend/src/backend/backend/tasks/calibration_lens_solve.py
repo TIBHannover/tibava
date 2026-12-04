@@ -22,21 +22,8 @@ SOLVER_PARAMETERS = ("num_frames", "rounds", "poly_degree", "outlier_px", "first
 
 @PluginManager.export_plugin("calibration_lens_solve")
 class CalibrationLensSolve(CalibrationStaticDlt):
-    """The static DLT calibration with the lens chosen in this order:
-
-    1. the video's lens profile, when the user picked one (exactly as ``calibration_static_dlt``);
-    2. otherwise a lens self-calibrated from the same clicks and the painted pitch markings (inference_ray/calib,
-       a prior-free distortion solver). It wants a soccer calibration asset of markers on a camera classified as
-       static: the markings are detected in frames sampled across the video. The lens is stored on the calibration
-       (``lens_intrinsics``, model ``angular``) and the homography is fitted on the clicks undistorted with it;
-    3. when no usable lens can be solved (whatever the solver needs and doesn't get, or a solved lens that leaves
-       too few clicks inside its valid range), a plain DLT+RANSAC fit on the raw clicks, i.e. a pinhole camera
-       without lens correction. The run still succeeds, but the calibration carries a ``lens_notice`` with the
-       reason, so the user is told that no undistortion was applied and the calibration is probably less precise.
-
-    That is what lets the frontend pick this plugin for every video without a lens profile (see usePluginParams.js
-    calibrationParams): whether the solver can run on it is decided here.
-    """
+    """The static DLT calibration with the lens chosen in this order: the video's lens profile, a lens
+    self-calibrated from the clicks and markings, or none (plain DLT, with a ``lens_notice``). See docs/components/backend/calibration.md (Lens solve)."""
 
     dlt_progress_range = (0.9, 1.0)
     MIN_KEYPOINTS = 6
@@ -85,13 +72,7 @@ class CalibrationLensSolve(CalibrationStaticDlt):
     def lens_unusable(
         self, failure: TaskFailure, video_db: Optional[Video], plugin_run: Optional[PluginRun]
     ) -> Dict:
-        """Fall back to a fit without lens correction; returns the ``lens_notice`` for it.
-
-        A failed analyser call has already marked the run ERROR (its status is polled from the analyser) and may
-        have recorded a failure_reason (e.g. ``analyser_timeout``). The run carries on, so it is put back to
-        RUNNING and that reason becomes the notice instead. A run deleted meanwhile is cancelled, not fallen back,
-        and a lens profile the user picked is not dropped silently either: then the run fails as in the plain DLT.
-        """
+        """Fall back to a fit without lens correction; returns the ``lens_notice`` for it (docs/components/backend/calibration.md, Lens solve)."""
         if getattr(self, "lens_from_profile", False):
             return super().lens_unusable(failure, video_db, plugin_run)
         if plugin_run is not None:
@@ -186,7 +167,9 @@ class CalibrationLensSolve(CalibrationStaticDlt):
             # the analyser call itself failed (crash, timeout, gRPC error): it does not pass on why
             raise TaskFailure("lens_solver_failed", "The lens solver could not fit a lens to this video")
         with result[1]["lens"] as data:
-            solver_result = json.loads(data.text)
+            # solver reports metrics it could not measure (e.g. the arc RMS when no arc was detected) as
+            # NaN, which Python's json accepts but Postgres' jsonb rejects: store them as null.
+            solver_result = json.loads(data.text, parse_constant=lambda _: None)
         if solver_result.get("failure"):
             # the solver ran but found no usable lens; its message says what was missing
             failure = solver_result["failure"]
@@ -198,10 +181,14 @@ class CalibrationLensSolve(CalibrationStaticDlt):
 
         snapshot = angular_snapshot(solver_result, video_db.width, video_db.height)
         solver = snapshot["solver"]
+
+        def fmt(value, digits):
+            return "n/a" if value is None else f"{value:.{digits}f}"
+
         logger.info(
             f"Video {video_db.id}: lens solved in {len(solver['rounds'] or [])} round(s) from "
             f"{len(solver['markings'] or [])} marking(s) (dropped: {solver['dropped_markings'] or 'none'}), "
-            f"line RMS {solver['line_rms_px']:.2f} px, pose RMSE {solver['pose_rmse_px']:.2f} px, "
-            f"horizontal FoV {solver['horizontal_fov_deg']:.1f} deg"
+            f"line RMS {fmt(solver['line_rms_px'], 2)} px, pose RMSE {fmt(solver['pose_rmse_px'], 2)} px, "
+            f"horizontal FoV {fmt(solver['horizontal_fov_deg'], 1)} deg"
         )
         return snapshot

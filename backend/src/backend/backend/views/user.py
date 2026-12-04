@@ -1,12 +1,10 @@
 import logging
-import json
 from django.contrib import auth
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import JsonResponse
-from django.views import View
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.csrf import ensure_csrf_cookie
 
@@ -169,7 +167,6 @@ def register(request):
     except ValidationError as e:
         return JsonResponse({"status": "error", "type": "weak_password", "message": " ".join(e.messages)})
 
-    # TODO: add email register here
     # New accounts wait for an admin to activate them (admin panel, "active" switch).
     user = auth.get_user_model().objects.create_user(username, email, password)
     user.is_active = False

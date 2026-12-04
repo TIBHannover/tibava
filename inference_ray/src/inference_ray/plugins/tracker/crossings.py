@@ -1,18 +1,4 @@
-"""Cut player tracklets at crossings, the optional step between GTA-Link's split and 
-connect (``refine.GTALink``, ``gta_link.cut``).
-
-Where two players cross, a tracklet can continue on the other player; GTA-Link's split only catches the swaps it
-sees in the appearance clusters. Two geometric rules cut every tracklet into pieces, which the connect step then
-joins again by appearance:
-    - *Overlap* (``iou``, ``min_frames``): every overlap episode (IoU > ``iou`` with any other box in the frame) lasting
-    at least ``min_frames`` frames ends the tracklet's piece at its start.
-    - *Neighbour change* (``near_iou``, off with ``None``): the detector's NMS often drops one of two crossing players,
-    so a crossing shows as a box vanishing next to the track instead of a long overlap. A tracklet is cut at frame f
-    when a box that overlapped it (IoU > ``near_iou``) in frame f-1 is gone in f, or when a box that was absent in f-1
-    overlaps it in f (a player re-emerging, or a new track). Both the tracklet and the re-emerging one are cut. 
-    The other box must stay absent for at least ``min_absent`` frames (after f-1, resp. before f), 
-    so a single dropped detection between two separated players does not count.
-"""
+"""Cut player tracklets at crossings, between GTA-Link's split and connect. See docs/components/inference/tracking.md (Crossing cuts)."""
 
 from collections import defaultdict
 

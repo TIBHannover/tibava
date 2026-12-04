@@ -1,18 +1,10 @@
 import os
-import imageio
-import json
 import uuid
 import logging
-import tarfile
 
-from pathlib import Path
-from urllib.parse import urlparse
 
-from django.views import View
 from django.http import JsonResponse
-from django.conf import settings
 
-from celery.app.control import Control
 
 from backend.utils.storage import add_used_storage, quota_exceeded_response, release_used_storage, would_exceed_quota
 from backend.plugin_manager import PluginManager
@@ -29,6 +21,7 @@ from backend.utils.cancellation import active_plugin_runs, cancel_conversion, ca
 from utils.helper import remove_file, remove_dir
 from backend.tasks.convert_video import convert_video_to_hls
 from backend.utils.api import ApiView
+from backend.utils.upload import VIDEO_EXTENSIONS
 
 
 logger = logging.getLogger(__name__)
@@ -73,16 +66,15 @@ class VideoUpload(ApiView):
                     output_name=video_id,
                     file=request.FILES["file"],
                     max_size=request.user.max_video_size,
-                    extensions=(".mkv", ".mp4", ".ogv"),
+                    extensions=VIDEO_EXTENSIONS,
                 )
 
                 if download_result["status"] != "ok":
                     logger.error("VideoUpload::failed")
                     return JsonResponse(download_result, status=500)
 
-                path = Path(request.FILES["file"].name)
-                ext = "".join(path.suffixes)
-                
+                ext = download_result["ext"]  # the extension the file was stored under
+
                 sport = request.POST.get("sport", "")
                 default_length, default_width = SPORT_FIELD_DEFAULTS.get(sport, (105.0, 68.0))
 
@@ -122,34 +114,6 @@ class VideoUpload(ApiView):
                 
                 logger.debug(f'out={output_root}, asset_dir={asset_dir}, file_in={file_in}, manifest_path={manifest_path}')
 
-                # plugin_manager = PluginManager()
-                # try:
-                #     result = plugin_manager(
-                #         "hls_convert", 
-                #         video=video_db, 
-                #         user=video_db.owner, 
-                #         parameters=[
-                #             {"name": "fmp4", "value": True},
-                #             {"name": "segment_time", "value": 5},
-                #             {"name": "output_root", "value": output_root},
-                #             {"name": "file_in", "value": file_in},
-                #             {"name": "asset_dir", "value": asset_dir},
-                #             {"name": "manifest_path", "value": manifest_path},
-                #         ]
-                #     )
-                # except Exception:
-                #     logger.exception(f"Failed to schedule plugin 'hls_convert'")
-                
-                # NOTE: add comma-separated plugin names to run automatically on video upload.
-                # plugins = []
-                # if analyzers:
-                #     plugins += analyzers
-                # for plugin in plugins:
-                #     try:
-                #         plugin_manager(plugin, video=video_db, user=video_db.owner)
-                #     except Exception:
-                #         logger.exception(f"Failed to schedule plugin {plugin}")
-                
                 # Counted before the video can be seen: a delete right after the upload releases it again.
                 add_used_storage(request.user, request.FILES["file"].size)
 
@@ -197,7 +161,7 @@ class VideoList(ApiView):
                     d["owner_username"] = video.owner.username if video.owner else None
                 entries.append(d)
             return JsonResponse({"status": "ok", "entries": entries})
-        except Exception as e:
+        except Exception:
             logger.exception("Error listing videos")
             return JsonResponse({"status": "error"}, status=500)
 
@@ -296,7 +260,7 @@ class VideoDelete(ApiView):
                 try:
                     output_dir = media_dir_to_file(video_id_hex)
                     remove_dir(f"{output_dir}{video_id_hex}")
-                    for ext in (video.ext, ".mp4", ".mkv", ".ogv"):
+                    for ext in (video.ext, *VIDEO_EXTENSIONS):
                         remove_file(media_path_to_file(video_id_hex, ext))
                 except Exception:
                     files_removed = False

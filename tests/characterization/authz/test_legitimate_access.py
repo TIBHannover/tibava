@@ -71,22 +71,26 @@ def _status(response):
 
 
 def test_every_endpoint_is_pinned():
+    """Guard: a new entry in ENDPOINTS needs its owner response pinned here too."""
     assert {e.path for e in ENDPOINTS} == set(OWNER_RESPONSES)
 
 
 @pytest.mark.parametrize("endpoint", ENDPOINTS, ids=lambda e: e.id)
 def test_owner(endpoint, as_user, world):
+    """Each endpoint answers the owner as pinned in OWNER_RESPONSES."""
     response, _ = endpoint.call(as_user("alice"), world)
     assert (response.status_code, _status(response)) == OWNER_RESPONSES[endpoint.path]
 
 
 @pytest.mark.parametrize("endpoint", ENDPOINTS, ids=lambda e: e.id)
 def test_admin_has_owner_access(endpoint, as_user, world):
+    """Admins get exactly the owner's answers."""
     response, _ = endpoint.call(as_user("adam"), world)
     assert (response.status_code, _status(response)) == OWNER_RESPONSES[endpoint.path]
 
 
 @pytest.mark.parametrize("endpoint", [e for e in ENDPOINTS if e.kind == "read"], ids=lambda e: e.id)
 def test_researcher_can_read(endpoint, as_user, world):
+    """Researchers get the owner's answers on every read endpoint."""
     response, _ = endpoint.call(as_user("rita"), world)
     assert (response.status_code, _status(response)) == OWNER_RESPONSES[endpoint.path]

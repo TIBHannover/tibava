@@ -63,11 +63,6 @@ export class AnnotationTimeline extends Timeline {
     this.addChild(selectionRects);
 
     this.scaleContainer();
-    // this.pRect = null;
-    // this._drawBox();
-
-    // this.pBars_graphics = null;
-    // this._drawBars();
   }
 
   drawSegmentsAnnotationsTexts() {
@@ -113,16 +108,6 @@ export class AnnotationTimeline extends Timeline {
               fontSize: 48,
               // fontWeight: 'bold',
             });
-            // if (hex2luminance(colorHex) < 0.5) {
-            //   // console.log("white")
-            //   text = new PIXI.Text(a.annotation.name, {
-            //     fontSize: 35
-            //   });
-            // }
-            // else {
-            //   // console.log("dark")
-            //   text = new PIXI.Text(a.annotation.name, { fontSize: 35 });
-            // }
 
             const scale = (blockHeight - 2 * this.pGap) / text.height;
             text.scale.set(scale, scale);
@@ -141,10 +126,6 @@ export class AnnotationTimeline extends Timeline {
             // rect.drawRoundedRect(0, 0, width, this.pHeight, 5);
             rect.x = this.timeToX(s.start) + 2;
             rect.y = j * blockHeight + this.pGap;
-            // text.mask = mask;
-            // text.addChild(mask)
-
-            // rect.addChild(mask);
             this.pTextsContainer.addChild(rect);
             // this.pTextsContainer.addChild(rect)
             this.pTextsObjects.push(rect);
@@ -273,20 +254,6 @@ export class AnnotationTimeline extends Timeline {
       this.pTextsObjects.forEach((e) => e.destroy());
       this.pTextsObjects = [];
       this.drawSegmentsAnnotationsTexts();
-      // if (scale > this.pRedrawScale || this.pEndTime > this.pRenderedEnd || this.pStartTime < this.pRenderedStart) {
-      //   this.pRenderedStart = this.pStartTime;
-      //   this.pRenderedEnd = this.pEndTime;
-
-      //   this.cSegments.destroy()
-      //   this.cSegments = this.renderSegments(this.pRenderedStart, this.pRenderedEnd);
-      //   this.addChild(this.cSegments);
-
-      //   this.cAnnotations.destroy()
-      //   this.cAnnotations = this.renderSegmentsAnnotations(this.pRenderedStart, this.pRenderedEnd);
-
-      //   this.addChild(this.cAnnotations);
-      // }
-      // if ((this.pRenderedEnd - this.pRenderedStart))
       const width = this.timeToX(this.pRenderedEnd) - this.timeToX(this.pRenderedStart);
       const x = this.timeToX(this.pRenderedStart);
       this.cSegments.x = x;

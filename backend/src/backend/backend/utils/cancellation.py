@@ -1,12 +1,4 @@
-"""Stopping the Celery work behind plugin runs and videos that are being deleted, and logging how.
-
-A queued task is stopped by revoke: the worker discards it when it would start. A task that
-is already running only stops on the cancel message its cancellation_watcher listens for.
-Both are sent, because the status read here can change before they arrive; the log's
-`stage` says which one is expected to take effect, so a task that kept going can be traced
-from its `plugin_run.cancel` or `video.conversion.cancel` line to the task's own
-`cancel.received` (or its absence).
-"""
+"""Stopping the Celery work behind plugin runs and videos being deleted (revoke + cancel message), and logging how. See docs/components/backend/plugin-runs.md (Cancellation)."""
 import logging
 
 from sportvid.celery import app as celery_app

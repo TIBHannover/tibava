@@ -18,6 +18,7 @@ def run(db):
 
 
 def test_analyser_job_that_never_finishes_is_aborted_and_marked_error(run, settings, monkeypatch, published_events):
+    """A job still RUNNING after PLUGIN_RUN_TIMEOUT is aborted on the analyser and the run marked ERROR, live in the browser."""
     from backend.utils import analyser_client
 
     monkeypatch.setattr(analyser_client, "cancellation_watcher", lambda *a, **k: nullcontext(None))
@@ -43,6 +44,7 @@ def _manager(monkeypatch):
 
 
 def test_ray_call_has_connect_and_read_timeouts(monkeypatch):
+    """The analyser's HTTP call into Ray Serve can't hang forever on a dead or stuck deployment."""
     ray_plugin, manager = _manager(monkeypatch)
 
     calls = {}
@@ -50,14 +52,15 @@ def test_ray_call_has_connect_and_read_timeouts(monkeypatch):
     class Session:
         def post(self, url, **kwargs):
             calls.update(kwargs)
-            return types.SimpleNamespace(json=lambda: {"out": "id"})
+            return types.SimpleNamespace(ok=True, status_code=200, text='{"out": "id"}', json=lambda: {"out": "id"})
 
-    monkeypatch.setattr(manager, "plugin_status", lambda: [{"plugin": "x", "route": "/x"}])
+    monkeypatch.setattr(manager, "plugin_status", lambda: [{"plugin": "x", "route": "/x", "is_running": True}])
     assert manager("x", inputs={}, data_manager=None, session=Session()) == {"out": "id"}
     assert calls["timeout"] == (ray_plugin.RAY_CONNECT_TIMEOUT, ray_plugin.PLUGIN_RUN_TIMEOUT)
 
 
 def test_ray_status_query_has_a_timeout(monkeypatch):
+    """The deployment status query, run before each plugin call, can't hang either."""
     ray_plugin, manager = _manager(monkeypatch)
     seen = {}
 
@@ -71,6 +74,7 @@ def test_ray_status_query_has_a_timeout(monkeypatch):
 
 
 def test_download_by_url_has_a_timeout(monkeypatch, tmp_path):
+    """Downloading a video by URL can't hang on a server that never answers."""
     from backend.utils import upload
 
     seen = {}

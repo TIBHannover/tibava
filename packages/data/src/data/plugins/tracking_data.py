@@ -1,10 +1,8 @@
-import logging
-import zipfile
 
 from ..manager import DataManager
 from ..data import Data
 from interface import analyser_pb2
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field
 from collections.abc import Iterable
 
 

@@ -1,0 +1,90 @@
+{
+  "aggregate_list_scalar_per_time": {
+    "version": "0.1",
+    "logic": "3d93ab645e97ef996bf954443f6f032d70ffbf2e3e569309b752f4b7af1ed40f"
+  },
+  "aggregate_scalar": {
+    "version": "0.1",
+    "logic": "66bd2e89eb6b43620e49e5f1a73d08b7c422277e52602d753798a6d88b3b0d48"
+  },
+  "aggregate_scalar_per_time": {
+    "version": "0.1",
+    "logic": "3d93ab645e97ef996bf954443f6f032d70ffbf2e3e569309b752f4b7af1ed40f"
+  },
+  "calibration_lens_solve": {
+    "version": "0.2",
+    "logic": "a82300100f90fa535afaf4ead97785342dda6ad01205bdaa02ee14e6a3a9bae0"
+  },
+  "calibration_static_dlt": {
+    "version": "0.1",
+    "logic": "e85cc21a134d7c555bbc9290058349b9755cfd3e08de3e223418a5c6e4ed0efc"
+  },
+  "camera_motion_classifier": {
+    "version": "0.1",
+    "logic": "7352d5786b75c402668072b5b32f861438e3098fcd70e0c282d58b9205ab1b2e"
+  },
+  "cluster_size_filter": {
+    "version": "0.1.2",
+    "logic": "6e6c143bc192d3d974be776696135c8a0e76029ab99bdad60ec32ff712ff1a00"
+  },
+  "clustering": {
+    "version": "0.1.2",
+    "logic": "038735025af4fa50103fd0a9bc1db6faec5677c883e05678740a42920f309f4a"
+  },
+  "cosine_similarity": {
+    "version": "0.1",
+    "logic": "f8104ee7f89621ebdffa0dd20e9d73d301897402afff9562093e20d67c2166d0"
+  },
+  "dbscanclustering": {
+    "version": "0.1.2",
+    "logic": "600628321426cc2f25fc1ef87efb16f9b44b21d52157b2137c4f15885a76bb0b"
+  },
+  "invert_scalar": {
+    "version": "0.1",
+    "logic": "fb8e43e72a8c590ff2efcec6dddd33ef35ef6a54650a7d9e29d8b97691723902"
+  },
+  "kpi_computation": {
+    "version": "0.1",
+    "logic": "b6733cc3d496079a146f49f3df1470c821d9552492f0a7edb3ab43216c11534f"
+  },
+  "min_max_norm": {
+    "version": "0.1",
+    "logic": "dea95a8f4db39173a1868dcf46cd1b18712067a8019995eb155c921fd7d271e0"
+  },
+  "object_tracker": {
+    "version": "0.6",
+    "logic": "a85b143780e187ce9f1550a4bf206f7c169d1443833fa1c247179f2a6b1f84b1"
+  },
+  "osnet_reid": {
+    "version": "0.4",
+    "logic": "4b91a5b574c04f6065ad6148c10ea940ebee191dd256b46d11ffd0f28ecd1c1d"
+  },
+  "posdata_convert": {
+    "version": "0.1",
+    "logic": "3254e5e7c3813a89fceed08a5b0911b7469ff964724be8e7680d7e546c1e1707"
+  },
+  "scalar_threshold": {
+    "version": "0.1",
+    "logic": "23b968583ffd239df404cfd8061359f823c8b847abe9eefcbab990d638e0e9d6"
+  },
+  "team_clustering": {
+    "version": "0.5",
+    "logic": "aa508021dcbc5824656e27f1f04737674f1526181b7590952fb527bfc21ade2c"
+  },
+  "thumbnail_generator": {
+    "version": "0.1",
+    "logic": "3a5dfad10ce841d3af69142916a3440ac28b98598a27b6916084579b82c6d4df"
+  },
+  "timeline_video_sampler": {
+    "version": "0.5",
+    "logic": "66f9f5fc32019a2f159732f1db5325976da37a8f526b1c638aa6e2a803a1aaf0"
+  },
+  "video_to_audio": {
+    "version": "0.1",
+    "logic": "6e358a98ce2a09dc1986c39dd1636f47714413b71006f366966b766dc04c248b"
+  },
+  "video_to_video": {
+    "version": "0.1",
+    "logic": "d3f00a41d2d950e91f528de1b9ae20840001c254cd01906272892480daa5c4dd"
+  }
+}

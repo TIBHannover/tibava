@@ -1,10 +1,8 @@
 import os
 import json
 import logging
-from functools import wraps
 from django.conf import settings
 from django.db import transaction
-from django.views import View
 from django.core.exceptions import ObjectDoesNotExist
 from django.http import JsonResponse
 
@@ -12,8 +10,6 @@ from backend.models import PluginRunResult
 from backend.permissions import writable
 from data import (
     DataManager, 
-    BboxesData, 
-    BboxData,
     compute_bboxes_meta
 )
 from backend.utils.api import ApiView
@@ -77,9 +73,7 @@ class BoundingBoxesChange(ApiView):
 
             manager = DataManager("/predictions/")
 
-            # prepare the new data on the file system
-            # if this fails, we haven't touched the DB and can exit safely
-            # NOTE: look for a more efficient solution; right now recreates data entry by entry...
+            # prepare the new data on the file system; if this fails, the DB is untouched
             with manager.load(old_data_id) as bboxes_data:
                 bbd = bboxes_data.to_dict()
                 bbd_data = json.loads(bbd["bboxes"])
@@ -98,10 +92,7 @@ class BoundingBoxesChange(ApiView):
                                 matched = True
                                 break
                         if not matched:
-                            # bbox_id no longer exists in this plugin run's data -- e.g. the
-                            # frontend routed the edit to the wrong run, or the entry was
-                            # already renamed/deleted by a previous edit. Fail loudly instead
-                            # of silently persisting an unchanged copy under a new data_id.
+                            # bbox_id is not in this run's data (wrong run, or already changed): fail loudly
                             raise ValueError(
                                 f"bbox_id '{bbox_id}' not found in plugin run {bytetrack_result_id}"
                             )
@@ -154,20 +145,8 @@ class BoundingBoxesChange(ApiView):
 
  
 class BoundingBoxesReplace(ApiView):
-    """
-    Persists a client-computed, full bboxes array (and freshly-derived meta_data) as the new
-    data for the given object_tracker run.
-
-    Used once by the frontend (topViewStore.mergeTeamAssignment) to permanently bake a
-    team_clustering merge into the tracker run: team_clustering writes its cluster labels into
-    its own, separate plugin run and never touches the tracker's stored bboxes, so without this
-    the merge only ever lived in the browser (a one-time mutation of bboxesStore.bboxDataActive).
-    That meant every edit through BoundingBoxesChange/-Delete above silently dropped the merge
-    again -- their response reflects the tracker run's own un-merged data, which used to get
-    written straight back over the merged copy -- and the merge had to be recomputed by hand on
-    every page reload. Baking it in here makes the tracker run itself carry the corrected team
-    ids, so both problems go away: edits and reloads all operate on one consistent copy.
-    """
+    """Persists a client-computed full bboxes array (and its meta_data) as the new data of an object_tracker run,
+    to bake a team_clustering merge into it. Why: docs/components/backend/api-and-logging.md (Bounding boxes)."""
     def post(self, request):
         data = request.data
         altered_bbx = None

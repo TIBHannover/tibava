@@ -1,6 +1,4 @@
 import logging
-import json
-from django.views import View
 from django.core.exceptions import ObjectDoesNotExist
 from django.http import JsonResponse
 

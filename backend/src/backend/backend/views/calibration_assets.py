@@ -1,9 +1,7 @@
-import json
 import logging
 
 import numpy as np
 from django.core.exceptions import ValidationError
-from django.views import View
 from django.http import JsonResponse
 
 from backend.models import Video

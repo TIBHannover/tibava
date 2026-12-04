@@ -14,11 +14,13 @@ from tests.factories import make_user, make_video
 
 
 def test_no_limit_is_exceeded_while_ffmpeg_reports_progress():
+    """A fresh watchdog well inside both limits has nothing to report."""
     watchdog = ConversionWatchdog(kill=lambda: None, deadline=time.monotonic() + 100, stall_timeout=60)
     assert watchdog.check() is None
 
 
 def test_the_total_limit():
+    """The deadline is HLS_CONVERSION_TIMEOUT from the start, however busy FFmpeg is."""
     start = time.monotonic()
     watchdog = ConversionWatchdog(kill=lambda: None, deadline=start + 100, stall_timeout=1000)
     assert watchdog.check(now=start + 99) is None
@@ -26,6 +28,7 @@ def test_the_total_limit():
 
 
 def test_silence_counts_from_the_last_progress_line():
+    """The stall limit restarts with every progress line FFmpeg writes (touch), so only a hung FFmpeg is stopped."""
     watchdog = ConversionWatchdog(kill=lambda: None, deadline=time.monotonic() + 10_000, stall_timeout=60)
     assert watchdog.check(now=time.monotonic() + 61) == "stalled"
     time.sleep(0.01)
@@ -36,6 +39,7 @@ def test_silence_counts_from_the_last_progress_line():
 
 
 def test_the_thread_kills_once_and_records_why():
+    """Past a limit the watchdog thread kills FFmpeg and records the reason for the log."""
     killed = threading.Event()
     watchdog = ConversionWatchdog(kill=killed.set, deadline=time.monotonic() - 1, stall_timeout=60, interval=0.01)
     watchdog.start()
@@ -44,6 +48,7 @@ def test_the_thread_kills_once_and_records_why():
 
 
 def test_a_stopped_watchdog_kills_nothing():
+    """Once stopped (the conversion ended), the watchdog must not kill anything when its deadline passes."""
     killed = threading.Event()
     watchdog = ConversionWatchdog(kill=killed.set, deadline=time.monotonic() + 0.05, stall_timeout=60, interval=0.01)
     watchdog.start()
@@ -90,6 +95,7 @@ def video(db):
 
 
 def test_a_hung_ffmpeg_is_stopped_and_the_video_ends_in_error(video, conversion, monkeypatch, settings, caplog):  # noqa: F811
+    """End to end: an FFmpeg that writes nothing is killed, the video goes to ERROR, its half-written files are removed and the reason is logged."""
     settings.HLS_STALL_TIMEOUT = 0  # any silence is too long
     proc = _SilentFFmpeg()
     monkeypatch.setattr(convert_video, "convert_to_hls", lambda *a, **k: proc)
@@ -109,6 +115,7 @@ def test_a_hung_ffmpeg_is_stopped_and_the_video_ends_in_error(video, conversion,
 
 
 def test_plugin_runs_wait_as_long_as_a_conversion_may_take(settings):
+    """Runs started after an upload wait for the conversion (test_plugin_run_lifecycle.py); their wait must not end before the conversion's limit."""
     from backend import plugin_manager
 
     assert plugin_manager.CONVERSION_MAX_RETRIES * plugin_manager.CONVERSION_POLL_SECONDS == settings.HLS_CONVERSION_TIMEOUT

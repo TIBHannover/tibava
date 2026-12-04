@@ -9,7 +9,7 @@
     "login_title": "Need an account?",
     "login_text": "If you do not have an account yet, you can create an account at the top right (\"Login\" → \"Register\") or request one by writing an email to {'xyz@123.de'} with a short explanation of your intended usecase.",
     "format_title": "Video File Support",
-    "format_text": "Please note that SportVid currently only supports the analysis of <b>mp4</b> video files to avoid long processing times due to transcoding videos on our server."
+    "format_text": "SportVid accepts the common video formats (<b>mp4, mov, mkv, webm, avi, mts</b> and others). Every upload is converted on our server before it can be played and analysed; this takes a while for long videos."
   },
   "terms_of_use": {
     "title": "Terms of Use",
@@ -27,7 +27,7 @@
     "tutorial_hint_loggedin": "Interactive step-by-step tutorials are available for all major workflows.",
     "tutorial_hint_btn": "Open Tutorials",
     "tutorial_hint_loggedout": "Interactive step-by-step tutorials are available for all major workflows. Log in and click the <i class=\"mdi mdi-school\" style=\"font-size:18px; vertical-align:middle;\"></i> icon in the top right to get started.",
-    "text": "<ol><li><strong>How to Start</strong><ol><li>Register or log in to your SportVid account.</li><li>Upload a match or training video (mp4 format).</li></ol></li><li><strong>How to Get Position Data</strong><ol><li>Run the <strong>ByteTrack Plugin</strong> to automatically detect players and the ball in the video and generate bounding box tracks.</li><li>Use the <strong>DLT + RANSAC Plugin</strong> to compute a homography matrix for top-view projection by annotating landmarks on the pitch.</li><li>After calibration, positional data can be displayed on the top-view pitch.</li><li>Alternatively, you can manually upload position data if it is already available in a supported format.</li></ol></li><li><strong>Metric Computation</strong><ol><li>Run the <strong>Metric Computation Plugin</strong> on existing position data to calculate metrics such as distance covered, speed, and acceleration per player.</li><li>Select the position data source and optionally configure a smoothing filter for the position data before running.</li></ol></li><li><strong>Visualizations</strong><ol><li><strong>Top View:</strong> Displays player positions on a 2D pitch view synchronized with the video. Use display settings to toggle player labels, trails, and team colors.</li><li><strong>Heatmap:</strong> Shows spatial activity density per player or team over a selectable time range.</li><li><strong>Metric Charts:</strong> Compare player metrics as a table or chart. Filter by player, team, or time interval.</li></ol></li><li><strong>How to Export</strong><ol><li>Use the export button in the app bar to download CSV files of raw or aggregated positional data (e.g., full match, 1st half, 2nd half).</li><li>In the top-view, heatmap, and metric views you can save image snapshots or video exports.</li></ol></li></ol>"
+    "text": "<ol><li><strong>How to Start</strong><ol><li>Register or log in to your SportVid account.</li><li>Upload a match or training video (mp4, mov, mkv and other common formats).</li></ol></li><li><strong>How to Get Position Data</strong><ol><li>Run the <strong>ByteTrack Plugin</strong> to automatically detect players and the ball in the video and generate bounding box tracks.</li><li>Use the <strong>DLT + RANSAC Plugin</strong> to compute a homography matrix for top-view projection by annotating landmarks on the pitch.</li><li>After calibration, positional data can be displayed on the top-view pitch.</li><li>Alternatively, you can manually upload position data if it is already available in a supported format.</li></ol></li><li><strong>Metric Computation</strong><ol><li>Run the <strong>Metric Computation Plugin</strong> on existing position data to calculate metrics such as distance covered, speed, and acceleration per player.</li><li>Select the position data source and optionally configure a smoothing filter for the position data before running.</li></ol></li><li><strong>Visualizations</strong><ol><li><strong>Top View:</strong> Displays player positions on a 2D pitch view synchronized with the video. Use display settings to toggle player labels, trails, and team colors.</li><li><strong>Heatmap:</strong> Shows spatial activity density per player or team over a selectable time range.</li><li><strong>Metric Charts:</strong> Compare player metrics as a table or chart. Filter by player, team, or time interval.</li></ol></li><li><strong>How to Export</strong><ol><li>Use the export button in the app bar to download CSV files of raw or aggregated positional data (e.g., full match, 1st half, 2nd half).</li><li>In the top-view, heatmap, and metric views you can save image snapshots or video exports.</li></ol></li></ol>"
   },
   "user": {
     "name": "Username",
@@ -612,7 +612,7 @@
       "messages": {
         "quota_exceeded": "Your storage quota is used up. Delete videos or tracking data to free space.",
         "file_too_large": "The file is larger than the size allowed for your account.",
-        "wrong_file_extension": "This file type is not supported. Videos must be .mp4, .mkv or .ogv files.",
+        "wrong_file_extension": "This file type is not supported. Videos must be .mp4, .m4v, .mov, .mkv, .webm, .avi, .mts, .m2ts or .ogv files.",
         "downloading_error": "The file could not be stored on the server. Please try again.",
         "unknown": "The upload failed. Please try again."
       }
@@ -682,10 +682,10 @@
         "validate": {
           "file_required": "Please select a file with a maximum file size of {maxSize}",
           "file_exceeds": "File exceeds your maximum file size of {maxSize}",
-          "file_format_invalid": "File is not in the .mp4 format."
+          "file_format_invalid": "Unsupported video format. Allowed: .mp4, .m4v, .mov, .mkv, .webm, .avi, .mts, .m2ts, .ogv."
         },
         "hint": "Maximum file size: {maxSize}",
-        "file": "Select a video file [mp4]",
+        "file": "Select a video file [mp4, mov, mkv, ...]",
         "video_title": "Video title",
         "success": "Video successfully uploaded",
         "division": "Select division",
@@ -909,6 +909,9 @@
         "ball_tracker_low_fps_hint": "Below {min} fps the Kalman ball tracker does not run. Only the raw ball detections are output: no smoothing, possibly several candidates per frame and no gap filling.",
         "detector": "Detector Model",
         "tracker": "Tracker",
+        "ball_detector": "Ball Detector",
+        "ball_detector_none": "None",
+        "ball_detector_hint": "Tracks the ball in the same run with its own model. Slow: about 4 min per minute of video.",
         "confidence_threshold": "Confidence Threshold",
         "batch_size": "Batch Size",
         "nms_thresh": "NMS Threshold",

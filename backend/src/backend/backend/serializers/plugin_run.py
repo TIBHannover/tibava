@@ -1,5 +1,4 @@
 from rest_framework import serializers
-from django.shortcuts import get_object_or_404
 from backend.plugin_manager import PluginManager
 from backend.models import Video
 

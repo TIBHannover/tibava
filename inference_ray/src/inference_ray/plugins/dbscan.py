@@ -1,6 +1,6 @@
 import logging
 import numpy as np
-from typing import Callable, Optional, Dict
+from typing import Callable, Dict
 
 from inference_ray.plugin import AnalyserPlugin, AnalyserPluginManager
 from data import DataManager, Data, ImageEmbeddings, ClusterData, Cluster
@@ -64,8 +64,6 @@ class DBScanClustering(
             ).fit(np_embeddings)
 
             result = db.labels_
-
-            # TODO remove noisy results with "cluster id=-1"
 
             # result format: list of cluster ids [1 2 1 3]
             clusters = []

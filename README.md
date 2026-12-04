@@ -3,6 +3,9 @@
 ## Project website
 https://sportvid.github.io/
 
+## Documentation
+How the components work, why they are built that way, and their open TODOs: [docs/components/](docs/components/README.md).
+
 ## Development setup
 
 ### Requirements

@@ -569,12 +569,7 @@ const thumbnailRunStates = computed(() =>
   videos.value.map((item) => `${item.id}:${latestThumbnailRun(item.id)?.status ?? ""}`).join(",")
 );
 
-// Videos we've personally watched go through Video.status===PROCESSING in this session --
-// only for those do we keep the "still processing" look alive while their automatic
-// thumbnail generation finishes, so a card doesn't flash an empty placeholder right after
-// upload. Pre-existing videos that loaded already-DONE show normally right away instead --
-// there's no way to tell "thumbnail is about to arrive" apart from "predates this feature
-// and never gets one" for those, so forcing the processing look on them would get stuck.
+// Keep the processing look until the thumbnail arrives, only for videos seen in PROCESSING this session.
 const observedProcessing = ref({});
 watch(
   [videos, thumbnailRunStates],
@@ -711,11 +706,7 @@ const toggleRowExpand = (videoId) => {
   expandedRows.value = { ...expandedRows.value, [videoId]: !expandedRows.value[videoId] };
 };
 
-// Compact position-data / metrics status per card, back of ModalStatus's status derivation but
-// keyed by an arbitrary video id instead of the single currently-open player video. Manually
-// uploaded tracking data is checked via video.has_tracking_data (a cheap server-side aggregate,
-// see Video.to_dict()) rather than position_data.js's store, which only ever fetches for the
-// single currently-open player video.
+// Per-card position-data / metrics status for any video id (manual uploads via video.has_tracking_data).
 const POSDATA_TRACKER_TYPES = ["bytetrack", "object_tracker"];
 const POSDATA_DLT_TYPES = ["calibration_static_dlt", "calibration_lens_solve"];
 const POSDATA_UPLOAD_TYPES = ["posdata_convert"];

@@ -15,13 +15,6 @@ from tests.factories import make_run, make_user, make_video
 
 
 @pytest.fixture
-def alice(db, client):
-    user = make_user("alice")
-    client.force_login(user)
-    return user
-
-
-@pytest.fixture
 def video(alice):
     return make_video(alice)
 
@@ -38,6 +31,7 @@ def enqueued_runs(enqueued_tasks):
 # plugin/run/new
 
 def test_new_run_is_queued_and_enqueued(client, video, enqueued_tasks):
+    """A new run is a QUEUED row plus a run_plugin task carrying its ids; the response returns the row's entry."""
     r = new_run(client, "thumbnail", video)
 
     assert r.status_code == 200
@@ -67,6 +61,7 @@ def test_new_run_stores_the_validated_parameters(client, video, enqueued_tasks):
 
 
 def test_new_run_with_an_uploaded_file(client, video, enqueued_tasks):
+    """A plugin without a parameter serializer gets the upload's temporary path; the run records only the original name."""
     r = client.post("/plugin/run/new", {
         "plugin": "thumbnail",
         "video_id": video.id.hex,
@@ -83,6 +78,7 @@ def test_new_run_with_an_uploaded_file(client, video, enqueued_tasks):
 
 
 def test_new_run_rejects_a_file_over_the_limit(client, alice, video, enqueued_tasks):
+    """An upload over the user's max_file_size is refused before any run or task exists."""
     alice.max_file_size = 4
     alice.save()
     r = client.post("/plugin/run/new", {
@@ -102,6 +98,7 @@ def test_new_run_rejects_a_file_over_the_limit(client, alice, video, enqueued_ta
     ("team_clustering", {"K": 1}, "K"),
 ])
 def test_new_run_rejects_invalid_input(client, video, enqueued_tasks, plugin, parameters, field):
+    """Unknown plugin, a non-object parameter set, or parameters the plugin's serializer refuses: 400 naming the field, and nothing is created."""
     r = new_run(client, plugin, video, parameters)
 
     assert r.status_code == 400
@@ -112,6 +109,7 @@ def test_new_run_rejects_invalid_input(client, video, enqueued_tasks, plugin, pa
 
 
 def test_new_run_rejects_a_malformed_body(client, video):
+    """A body that isn't JSON is a client error (400), not a server error."""
     r = client.post("/plugin/run/new", "{not json", content_type="application/json")
     assert r.status_code == 400
     assert r.json()["type"] == "wrong_request_body"
@@ -128,6 +126,7 @@ def revoked(enqueued_tasks):
 
 
 def test_delete_cancels_active_runs(client, video, enqueued_tasks, cancel_messages):
+    """Deleting runs removes the rows; queued tasks are revoked and running analyser jobs get a cancel message, finished runs neither."""
     queued = make_run(video, status=PluginRun.STATUS_QUEUED, task_id="t-queued")
     waiting = make_run(video, status=PluginRun.STATUS_WAITING, task_id="t-waiting")  # retrying, e.g. for the conversion
     running = make_run(video, status=PluginRun.STATUS_RUNNING, task_id="t-running")
@@ -162,6 +161,7 @@ def test_delete_removes_the_row_before_the_cancel_goes_out(client, video, monkey
 
 
 def test_delete_all_only_touches_own_runs(client, video, cancel_messages):
+    """"all" means the caller's runs, never everyone's."""
     bob_run = make_run(make_video(make_user("bob")), status=PluginRun.STATUS_RUNNING, task_id="t-bob")
     make_run(video, status=PluginRun.STATUS_DONE)
 
@@ -172,6 +172,7 @@ def test_delete_all_only_touches_own_runs(client, video, cancel_messages):
 
 
 def test_delete_ignores_other_users_runs(client, video, enqueued_tasks, cancel_messages):
+    """Another user's run id is skipped silently: not deleted, not revoked, not cancelled."""
     bob_run = make_run(make_video(make_user("bob")), status=PluginRun.STATUS_RUNNING, task_id="t-bob")
 
     delete_runs(client, [bob_run.id.hex])
@@ -198,6 +199,7 @@ def test_deleting_a_conversion_removes_its_tracking_data(client, alice, video, c
 
 
 def test_runs_derived_from_a_deleted_upload_are_cancelled(client, alice, video, cancel_messages):
+    """A KPI run still working on the deleted tracking data is cancelled with it."""
     upload = TrackingData.objects.create(owner=alice, video=video, name="td", ext=".csv", file_size=10)
     convert = make_run(video, type="posdata_convert", status=PluginRun.STATUS_DONE, tracking_data=upload)
     kpi = make_run(video, type="kpi_computation", status=PluginRun.STATUS_RUNNING, tracking_data=upload)
@@ -224,6 +226,7 @@ def test_uploaded_files_reach_plugins_with_a_serializer(client, video, enqueued_
 # admins and other users' runs (decided 2026-10-30)
 
 def test_admin_deletes_another_users_run(client, video, enqueued_tasks, cancel_messages):
+    """Admins may delete any run; it is cancelled like the owner's own."""
     run = make_run(video, status=PluginRun.STATUS_RUNNING, task_id="t-alice")
     client.force_login(make_user("adam", role="admin"))
 
@@ -236,6 +239,7 @@ def test_admin_deletes_another_users_run(client, video, enqueued_tasks, cancel_m
 
 
 def test_admin_delete_all_still_means_own_runs(client, video, cancel_messages):
+    """"all" stays the caller's own runs for admins too, so one click can't wipe every user's runs."""
     run = make_run(video, status=PluginRun.STATUS_DONE)
     client.force_login(make_user("adam", role="admin"))
 
@@ -245,6 +249,7 @@ def test_admin_delete_all_still_means_own_runs(client, video, cancel_messages):
 
 
 def test_researcher_cannot_delete_another_users_run(client, video, cancel_messages):
+    """Researchers may read other users' runs, not delete them."""
     run = make_run(video, status=PluginRun.STATUS_DONE)
     client.force_login(make_user("rita", role="researcher"))
 
@@ -254,6 +259,7 @@ def test_researcher_cannot_delete_another_users_run(client, video, cancel_messag
 
 
 def test_admin_deleting_a_conversion_frees_the_owners_storage(client, alice, video, cancel_messages):
+    """The freed storage is credited to the owner of the upload, not to the admin who deleted it."""
     alice.used_storage_size = 1000
     alice.save()
     adam = make_user("adam", role="admin", used_storage_size=500)

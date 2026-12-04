@@ -6,9 +6,10 @@ import time
 import tarfile
 import threading
 import logging
-import imageio
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
+import ffmpeg
 from celery import shared_task
 from django.conf import settings
 
@@ -20,7 +21,6 @@ from backend.plugin_manager import PluginManager
 from utils.video_converter import (
     convert_to_hls, hls_encoder_args, probe_media_start, resolve_hls_encoder, terminate_process_group,
 )
-from utils.helper import remove_file, remove_dir
 
 from backend.utils.eta import EtaEstimator
 
@@ -49,16 +49,10 @@ class ConversionTimeout(RuntimeError):
 
 
 class ConversionWatchdog:
-    """Stops an FFmpeg that runs too long or no longer reports progress.
+    """Stops an FFmpeg that runs too long (``deadline``, time.monotonic()) or stays silent for ``stall_timeout`` s.
 
-    Celery's time_limit/soft_time_limit are not enforced by the threads pool the workers
-    use, and the task reads FFmpeg's progress with a blocking readline(). So a thread
-    watches the clock and kills FFmpeg; the closed pipe then ends the read loop, and the
-    task raises ConversionTimeout with `reason`.
-
-    `deadline` is a time.monotonic() value for the whole conversion, `stall_timeout` the
-    seconds FFmpeg may stay silent (it writes a progress block about twice a second).
-    """
+    Celery's time limits aren't enforced by the threads pool, so this thread kills FFmpeg; the closed pipe ends
+    the read loop and the task raises ConversionTimeout with ``reason``."""
 
     def __init__(self, kill, deadline, stall_timeout, interval=5.0):
         self.reason = None
@@ -239,18 +233,25 @@ def _manifest_references_segments(manifest: Path) -> tuple[Path, list[Path]]:
     return init_path, segments
 
 def _metadata(file_in: Path) -> tuple[float, float | None, Any]:
-    with imageio.get_reader(str(file_in)) as reader:
-        meta = reader.get_meta_data()
+    """fps, duration (ms) and displayed (width, height) of the first video stream, by ffprobe for any container."""
+    info = ffmpeg.probe(str(file_in), select_streams="v:0")
+    if not info.get("streams"):
+        raise RuntimeError(f"No video stream in {file_in}")
+    return _stream_metadata(info["streams"][0], info.get("format", {}))
 
-        fps = float(meta["fps"])
-        duration = meta.get("duration")
-        duration_ms = (
-            float(duration) * 1000.0
-            if duration is not None
-            else None
-        )
 
-        return fps, duration_ms, meta.get("size")
+def _stream_metadata(stream: dict, fmt: dict) -> tuple[float, float | None, Any]:
+    fps = next((float(Fraction(r)) for r in (stream.get("avg_frame_rate"), stream.get("r_frame_rate"))
+                if r and r != "0/0"), None)
+    if fps is None:
+        raise RuntimeError("Unknown frame rate")
+    duration = fmt.get("duration") or stream.get("duration")
+    size = (int(stream["width"]), int(stream["height"]))
+    rotation = next((d["rotation"] for d in stream.get("side_data_list", []) if "rotation" in d),
+                    stream.get("tags", {}).get("rotate", 0))
+    if abs(int(float(rotation))) % 180 == 90:  # FFmpeg auto-rotates on conversion
+        size = size[::-1]
+    return fps, float(duration) * 1000.0 if duration is not None else None, size
 
 # No time_limit here: the threads pool ignores it. ConversionWatchdog enforces HLS_CONVERSION_TIMEOUT.
 @shared_task(bind=True, queue="gpu")
@@ -308,7 +309,7 @@ def _convert_video_to_hls(video_id_hex, original_ext, analyzers, cancel_event, f
         
         conversion_args = {
             "format": "hls",
-            "threads": 0, # TODO: Check thread count for HLS conversion.
+            "threads": 0,
                 # $ ps -ef | grep ffmpeg
                 # $ top -H -p <ffmpeg_pid>
             "hls_playlist_type": "vod",
@@ -323,7 +324,7 @@ def _convert_video_to_hls(video_id_hex, original_ext, analyzers, cancel_event, f
             # "sc_threshold": 0, # no unpredictable keyframe insertions
             # -------- output compat
             "bf": 0, # no B-frames
-            # "pix_fmt": "yuv420p", # pixel format of the output
+            "pix_fmt": "yuv420p", # 8-bit 4:2:0: what browsers play and NVENC H.264 takes (not 10-bit HEVC/HDR)
             "loglevel": "error"
         }
         
@@ -332,7 +333,6 @@ def _convert_video_to_hls(video_id_hex, original_ext, analyzers, cancel_event, f
                 "hls_segment_type": "fmp4",
                 "hls_flags" : "single_file+independent_segments",
                 "hls_fmp4_init_filename": "init.mp4",
-                # "hls_flags" : "independent_segments", # TODO: Maybe switch to segmented files?
                 # "hls_segment_filename": os.path.join(asset_dir, "segment_%05d.m4s")
             })
         else:
@@ -467,11 +467,7 @@ def _convert_video_to_hls(video_id_hex, original_ext, analyzers, cancel_event, f
                 )
             media_path_for_db = segment_candidates[0]
 
-        # The playlist and the media it points at have to agree on where the
-        # timeline begins -- a mismatch produces an asset that downloads
-        # perfectly and renders nothing (see the "bf" note above). Checking it
-        # here turns that into a failed conversion the user can actually see,
-        # instead of a STATUS_DONE video that silently refuses to play.
+        # Playlist and media must agree on where the timeline begins; otherwise the asset plays nothing, so fail here.
         media_start = probe_media_start(str(media_path_for_db))
         if abs(media_start) > _MAX_MEDIA_START_SECONDS:
             raise RuntimeError(
@@ -481,10 +477,7 @@ def _convert_video_to_hls(video_id_hex, original_ext, analyzers, cancel_event, f
 
         _report_conversion_progress(video_id_hex, 0.97, None)
 
-        # NOTE: Creates the archive to be transfered.
-        # TODO: Eventually we can avoid wrapping everything into an .tar archive to send it around via gRPC.
-        #       See "video_asset_manager.py", and "video_asset_data.py", manifest_path & media_path.
-        #       Would requires no packing/unpacking after each send/receive, however bad solution if using segmented fmp4.
+        # The archive sent to the analyser.
         ext = ".tar.gz"
         archive_path = output_root / f"{video_id_hex}{ext}"
         temporary_archive = archive_path.with_suffix(".tar.gz.partial")

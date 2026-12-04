@@ -1,13 +1,9 @@
 import zipfile, tarfile
 import logging
-import yaml
 import os
 import io
 
-from dataclasses import dataclass, field, fields, asdict
-from typing import Callable, Optional, Dict
 
-import uuid
 
 
 class FSHandler:
@@ -18,14 +14,6 @@ class ArchiveFileWrapper:
     """Wrapper to handle both regular files and nested tar archives"""
     
     def __init__(self, file_data, filename):
-        """
-        Docstring for __init__
-        
-        :param self: Wrapper object
-        :param file_data: bytes object
-        :param filename: ...
-        """
-        
         self.filename = filename
         self.tar_obj = None
         

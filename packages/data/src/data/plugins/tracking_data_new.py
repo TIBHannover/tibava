@@ -4,9 +4,9 @@ import os
 
 from ..manager import DataManager
 from ..data import Data
-from ..fs_handler import LocalFSHandler, ZipFSHandler
+from ..fs_handler import LocalFSHandler
 from interface import analyser_pb2
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field
 from collections.abc import Iterable
 
 
@@ -98,7 +98,7 @@ class TrackingData(Data):
     def get_content_as_string(self, encoding: str = 'utf-8') -> str:
         """Get content as string.
         """
-        if self.content is b'': return None
+        if self.content == b'': return None
         return self.content.decode(encoding)
 
     def set_content_from_string(self, content: str, encoding: str = 'utf-8') -> None:
@@ -106,18 +106,6 @@ class TrackingData(Data):
         """
         self.content = content.encode(encoding)
 
-    # def extract_all(self, data_manager: DataManager) -> None:
-    #     td_id = self.id
-    #     # td_ext = self.ext or 'bin'
-    #     # output_path = data_manager._create_file_path(td_id, td_ext) # (self.data_dir, data_id, ext)
-        
-    #     output_path = data_manager._create_data_path(td_id) # (self.data_dir, data_id, "zip")
-    #     with zipfile.ZipFile(output_path, "w") as z:
-    #         with self.fs.open_file(file) as f_in, z.open(file, "w") as f_out
-    #             chunk = f_in.read(1024)
-    #             if not chunk: break
-    #             f_out.write(chunk)
-    
     def open_file(self, mode="r"):
         assert self.check_fs(), "No fs registered"
         return self.fs.open_file(f"tracking_data.{self.ext}", mode)
@@ -142,10 +130,3 @@ class TrackingData(Data):
         
         self.content = b''.join(chunks)
         
-        # self.ext = first_pkg
-        # self.filename = filename
-
-        # with self.open_file("w") as f:
-        #     f.write(first_pkg.data_encoded)
-        #     for x in data_stream:
-        #         f.write(x.data_encoded)

@@ -1,7 +1,6 @@
 import logging
 from pathlib import Path
 
-import imageio.v3 as iio
 import av
 import numpy as np
 

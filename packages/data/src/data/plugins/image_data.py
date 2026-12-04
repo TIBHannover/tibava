@@ -1,13 +1,11 @@
 import logging
-import yaml
 from typing import List, Union
-from collections.abc import Iterator, Iterable
+from collections.abc import Iterator
 
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field
 import imageio.v3 as iio
 
 import numpy.typing as npt
-import numpy as np
 
 from ..manager import DataManager
 from ..data import Data
@@ -76,7 +74,7 @@ class ImagesData(Data):
             encoded = iio.imwrite("<bytes>", image, extension=".jpg")
             with self.fs.open_file(f"{image_data.id}.jpg", "w") as f:
                 f.write(encoded)
-        except:
+        except Exception:
             logging.error("[ImagesData] Could not add a new image")
             return None
 

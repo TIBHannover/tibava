@@ -4,16 +4,11 @@ import re
 from typing import Dict, List, Any, Type, Callable
 
 import importlib
-import json
 import requests
-import uuid
 
-from utils import convert_name
 from utils.plugin import Plugin, Manager
 from data import Data, DataManager
 
-from packaging import version
-from typing import Union, Dict, Any
 
 # from inference_ray.callback import AnalyserPluginCallback
 
@@ -22,6 +17,21 @@ from typing import Union, Dict, Any
 PLUGIN_RUN_TIMEOUT = float(os.environ.get("PLUGIN_RUN_TIMEOUT", 12 * 3600))
 RAY_CONNECT_TIMEOUT = 10
 RAY_STATUS_TIMEOUT = 10
+
+
+class PluginJobError(Exception):
+    """Why an analyser job failed, reported to the backend as GetPluginStatusResponse.error_type
+    and error_message.
+
+    `type` is a snake_case cause: cancelled, input_not_found, plugin_not_deployed,
+    inference_unreachable, inference_timeout, plugin_failed or invalid_response. `message` is
+    for the logs and may hold internals (paths, exception texts).
+    """
+
+    def __init__(self, type: str, message: str):
+        super().__init__(f"{type}: {message}")
+        self.type = type
+        self.message = message
 
 
 def convert_name(name):
@@ -43,12 +53,7 @@ class AnalyserProgressCallback(AnalyserPluginCallback):
 
 
 class ValkeyProgressCallback(AnalyserPluginCallback):
-    """Publishes plugin progress to the shared valkey channel keyed by job_id, so the
-    analyser's GetPluginStatus can report it back to the backend (utils.progress_channel).
-
-    Throttled on the value delta so a per-frame callback on a long video doesn't hammer
-    valkey; 1.0 is always flushed.
-    """
+    """Publishes plugin progress to the job's valkey channel; throttled on the value delta, 1.0 always flushed."""
 
     def __init__(self, job_id, min_delta: float = 0.01) -> None:
         self._job_id = job_id
@@ -165,14 +170,13 @@ class AnalyserPluginManager(Manager):
 
         return export_helper
 
-    # TODO I am not sure if this is fine here
     def plugin_status(self):
         # print(f"{self.status_base_url}/api/serve/applications/", flush=True)
         try:
             status = requests.get(
                 f"{self.status_base_url}/api/serve/applications/", timeout=RAY_STATUS_TIMEOUT
             ).json()
-        except:
+        except Exception:
             logging.error("[AnalyserPluginMananger] Can't get status from ray server.")
             return []
 
@@ -233,8 +237,6 @@ class AnalyserPluginManager(Manager):
 
         return plugin_to_run(config)
 
-    # TODO: Long-running plugin implementations should periodically check cancel_event
-    # to exit early (the HTTP call itself has a timeout).
     def __call__(
         self,
         plugin: str,
@@ -245,25 +247,23 @@ class AnalyserPluginManager(Manager):
         cancel_event=None,
         session=None,
         job_id=None,
-    ):
-        # check cancellation before work
+    ) -> Dict[str, str]:
+        """Run `plugin` on Ray Serve; returns its outputs {name: data id}.
+
+        Raises PluginJobError when the call does not end with outputs.
+        """
         if cancel_event is not None and cancel_event.is_set():
-            logging.info(f"[AnalyserPluginManager] '{plugin}' aborted before it started.")
-            return []
+            raise PluginJobError("cancelled", "aborted before it started")
 
         plugins = {x["plugin"]: x for x in self.plugin_status()}
 
-        if plugin not in plugins:
-            logging.error(f"[AnalyserPluginManager] Plugin '{plugin}' not found.")
-            return None
+        if plugin not in plugins or not plugins[plugin].get("is_running"):
+            # plugin_status() is also empty when Ray's status API does not answer
+            raise PluginJobError("plugin_not_deployed", f"no running Ray application for '{plugin}'")
 
         plugin_to_run = plugins[plugin]
 
-        # NOTE: Uses an injected HTTP session or the module-level requests object.
-        # `session` (a requests.Session), when given, is what `abort_plugin()` closes
-        # from another thread to force this call to unblock (see, analyser/server.py).
-        # Falls back to the plain `requests` module for callers that don't need that
-        # (e.g. the CLI client), which behaves the same for a single call.
+        # ``session`` lets abort_plugin() close this call from another thread (analyser/server.py).
         http = session if session is not None else requests
 
         # logging.info(f"{self.base_url}{plugin_to_run['route']}", flush=True)
@@ -279,18 +279,33 @@ class AnalyserPluginManager(Manager):
                 },
                 timeout=(RAY_CONNECT_TIMEOUT, PLUGIN_RUN_TIMEOUT),
             )
-        except Exception:
+        except Exception as e:
             if cancel_event is not None and cancel_event.is_set():
-                logging.info(f"[AnalyserPluginManager] '{plugin}' aborted while running.")
-            else:
-                logging.error("[AnalyserPluginMananger]: Can't start plugin on the ray server.")
-            return []
+                raise PluginJobError("cancelled", "aborted while running") from e
+            if isinstance(e, requests.Timeout):
+                raise PluginJobError("inference_timeout", f"no answer from Ray Serve: {e}") from e
+            raise PluginJobError("inference_unreachable", f"calling Ray Serve failed: {e!r}") from e
 
-        try:
-            data = results.json()
-        except:
-            logging.error(f"[AnalyserPluginMananger]: {results}")
-            logging.error("[AnalyserPluginMananger]: Can't decode response from ray server.")
-            return []
+        return read_plugin_response(results)
 
-        return data
+
+def read_plugin_response(response) -> Dict[str, str]:
+    """The outputs in a Ray deployment's answer, or the PluginJobError it reports.
+
+    A failed call carries {"error": {"type", "message"}} (inference_ray.main.error_response);
+    other failures, e.g. Ray Serve's own plain-text 500, become plugin_failed.
+    """
+    try:
+        data = response.json()
+    except ValueError:
+        data = None
+
+    if not response.ok:
+        error = data.get("error") if isinstance(data, dict) else None
+        if isinstance(error, dict) and error.get("type"):
+            raise PluginJobError(str(error["type"]), str(error.get("message", "")))
+        raise PluginJobError("plugin_failed", f"HTTP {response.status_code}: {response.text[:500]}")
+
+    if not isinstance(data, dict) or not all(isinstance(v, str) for v in data.values()):
+        raise PluginJobError("invalid_response", f"expected {{output: data id}}, got {response.text[:500]}")
+    return data

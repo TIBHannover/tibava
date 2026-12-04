@@ -46,14 +46,8 @@ def load_checkpoint(path: str, device: str) -> Dict[str, Any]:
 
 
 class YoloX():
-    """
-    YOLOX detector wrapper for inference.
-    Source: https://github.com/Megvii-BaseDetection/YOLOX
-
-    Any YOLOX checkpoint loads: the architecture (depth, width, number of classes) and the input convention
-    (``input_format``: legacy RGB / 255 / ImageNet mean-std, or BGR 0-255, ``yolox_input.py``) are read from it.
-    ``model_path`` (an exp name, e.g. ``yolox-x``) picks the model family.
-    """
+    """YOLOX detector wrapper (https://github.com/Megvii-BaseDetection/YOLOX). Architecture and input convention
+    are read from the checkpoint (docs/components/inference/detection.md, YOLOX input conventions)."""
     def __init__(
         self,
         model_path: str,
@@ -82,12 +76,7 @@ class YoloX():
         self._init_inference(detector_params)
 
     def _init_inference(self, cfg: Dict[Any, Any]):
-        """
-        Build and prepare the model for inference:
-          - loads architecture from exp
-          - restores weights from checkpoint (strict)
-          - sets eval mode and disables internal decoding
-        """
+        """Build the model from the exp, restore the checkpoint strictly, eval mode without internal decoding."""
         from .yolox_input import FORMATS, architecture, state_input_format
 
         self.cfg = cfg
@@ -159,7 +148,7 @@ class YoloX():
         logging.info("[inference] Checkpoint loaded successfully.")
 
         # fp16 after checkpoint load so the cast doesn't affect weight loading
-        self.fp16 = bool(cfg.get("fp16", False) and self.device.startswith("cuda"))
+        self.fp16 = bool(cfg.get("fp16", True) and self.device.startswith("cuda"))
         if self.fp16:
             self.model = self.model.half()
             logging.info("[inference] Model cast to fp16.")
@@ -299,11 +288,6 @@ class YoloX():
             raw[..., 2:4] = torch.exp(raw[..., 2:4]) * strides
             return raw
 
-        # NOTE: Might also move back raw computations to cpu, since YOLOX does not support "on-CUDA" decode_outputs().
-        # if raw.device.type == "cuda":
-        #    raw = raw.detach().cpu()
-        # if images.device.type == "cuda": torch.cuda.synchronize()
-        # decoded = self.model.head.decode_outputs(raw, dtype=raw.dtype)
         self.hw = [
             (images.shape[2] // stride, images.shape[3] // stride)
             for stride in self.model.head.strides

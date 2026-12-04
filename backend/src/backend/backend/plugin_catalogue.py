@@ -1,11 +1,5 @@
-"""Which plugins can run right now.
-
-A backend plugin can run only if every Ray Serve plugin its task calls
-(`Task.ray_plugins`) is deployed and running. The analyser reports the running Ray
-plugins and their versions (`list_plugins`); the answer is cached briefly.
-
-If the analyser cannot be asked, `available_plugins()` returns None and callers keep
-the previous behaviour (offer and accept every registered plugin).
+"""Which plugins can run right now: those whose Ray plugins (``Task.ray_plugins``) are all deployed.
+``available_plugins()`` returns None when the analyser can't be asked. See docs/components/backend/plugin-runs.md (Plugin catalogue).
 """
 import logging
 

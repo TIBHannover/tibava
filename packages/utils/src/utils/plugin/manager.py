@@ -1,15 +1,7 @@
-import importlib
-import os
-import re
-import sys
-import logging
-import uuid
 
 # from typing import Union
 
-from .plugin import Plugin
 
-from packaging import version
 
 
 class Manager:
@@ -25,7 +17,6 @@ class Manager:
         if plugins is None:
             plugins = list(self.plugins().keys())
 
-        # TODO add merge tools
         if configs is None:
             configs = self.configs
 

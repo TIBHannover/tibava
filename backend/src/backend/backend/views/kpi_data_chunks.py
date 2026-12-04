@@ -1,7 +1,6 @@
 import os
 import json
 import logging
-from django.views import View
 from django.http import JsonResponse
 from django.conf import settings
 

@@ -621,12 +621,7 @@ const canWrite = computed(() => {
   return ownerUsername === userStore.username;
 });
 
-// Rendered here (rather than injected by DashboardCell, as it used to be)
-// so this component owns its whole content stack above the pitch image —
-// same as the tab-window widgets (KPI/Heatmap) already do — which is what
-// makes lining the pitch up with theirs a matter of matching this
-// component's own spacing instead of chasing a header height that lived in
-// a different file.
+// Rendered here so this card owns its whole content stack above the pitch, like the tab-window widgets.
 const matchupTeams = computed(() => {
   const meta = topViewStore.metaDataTopView;
   if (!meta?.team_ids) return [];
@@ -710,14 +705,7 @@ watch(
 
 const topViewElement = ref(null);
 
-// Picture-in-picture (see usePictureInPicture): isPip/pipPanelStyle drive the
-// floating panel, topViewSize is what the canvas draw routine and all its
-// coordinate math read for pixel positioning -- it mirrors the shared
-// topViewStore.topViewSize (also read outside this card, e.g. by the
-// calibration-asset views) normally, but while in PiP falls back to the
-// panel-local pip.contentSize instead, so resizing the floating panel never
-// leaks into that shared value. See updateTopViewSize below for the other
-// half of that: it only writes to the store while docked.
+// PiP: topViewSize follows the floating panel, else the shared store (docs/components/frontend/analysis-view.md, Picture-in-picture).
 const pip = usePictureInPicture({ onResize: () => updateTopViewSize() });
 const isPip = pip.isPip;
 const lastCardTopViewHeight = pip.lastCardContentHeight;
@@ -728,11 +716,7 @@ const closePip = pip.close;
 
 const topViewSize = computed(() => (isPip.value ? pip.contentSize.value : topViewStore.topViewSize));
 
-// The canvas isn't uniformly clickable -- onCanvasMouseMove hit-tests actual
-// markers and only switches the cursor to a hand right over one (see
-// canvasHoverHit below) -- so unlike a plain `.pip-no-drag` class (which
-// would block dragging over the whole canvas, including empty pitch space),
-// panel-dragging here needs to defer to that same per-pixel hit-test.
+// Panel dragging defers to the canvas's per-pixel marker hit-test instead of a blanket .pip-no-drag.
 const canvasHoverHit = ref(false);
 const onPipDragStart = (event) => {
   if (canvasHoverHit.value) return;
@@ -797,12 +781,7 @@ const resizeObserver = new ResizeObserver(() => {
 onMounted(() => {
   window.addEventListener("resize", updateTopViewSize);
 });
-// The <img> only exists once position data has loaded (it's behind a v-else
-// on topViewStore.sortedFrameKeys.length, see template) — on a reload that
-// can resolve well after this component's own onMounted already ran, so
-// attaching the observer there (guarded on topViewElement.value) could silently
-// no-op and never actually attach. Watching the ref instead reacts whenever
-// the element actually (dis)appears, whether that's at mount or later.
+// Watch the ref: the <img> appears only once position data has loaded, possibly after onMounted.
 watch(
   topViewElement,
   (el, oldEl) => {

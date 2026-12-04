@@ -137,6 +137,7 @@ import {
   setGroupedValue,
   objectTrackerClasses,
   watchObjectTrackerSelection,
+  ballDetectorField,
 } from "@/composables/usePluginParams";
 import Parameters from "./Parameters.vue";
 import ModalCalibrationAssetCreate from "@/components/calibration-asset/ModalCalibrationAssetCreate.vue";
@@ -291,10 +292,11 @@ const plugins = ref([
           {
             field: "select_options",
             name: "tracker",
-            value: "bytetrack",
+            value: "deep_eiou",
             items: OBJECT_TRACKER_TRACKER_ITEMS,
             text: t("modal.plugin.object_tracker.tracker"),
           },
+          ballDetectorField(t),
           {
             field: "slider",
             min: 1,
@@ -364,7 +366,7 @@ const plugins = ref([
           },
           {
             field: "checkbox",
-            value: false,
+            value: true,
             name: "half",
             text: t("modal.plugin.object_tracker.half"),
             group: "detector_params",
@@ -527,7 +529,7 @@ const plugins = ref([
             field: "slider",
             min: 5,
             max: 100,
-            value: 20,
+            value: 15,
             step: 1,
             name: "max_samples_per_track",
             text: t("modal.plugin.team_clustering.max_samples_per_track"),
@@ -588,7 +590,7 @@ const plugins = ref([
           },
           {
             field: "checkbox",
-            value: true,
+            value: false,
             name: "use_pca",
             text: t("modal.plugin.team_clustering.use_pca"),
           },
@@ -627,7 +629,7 @@ const plugins = ref([
             field: "slider",
             min: 1,
             max: 100,
-            value: 20,
+            value: 10,
             step: 1,
             name: "n_init",
             text: t("modal.plugin.team_clustering.n_init"),
@@ -1081,7 +1083,6 @@ const plugins = ref([
       },
     ],
   },
-  // TODO: add extra view for all calibration plugins
 ]);
 
 // Toggle visibility of filter hyperparameters for kpi_computation based on selected filter_type
@@ -1257,14 +1258,7 @@ const runPlugin = async (plugin, parameters, optional_parameters) => {
     }
   }
 
-  // `hidden` always means "not applicable to the current selection" (e.g.
-  // kpi_computation's format-dependent tracking_data_id / object_tracker_run_id /
-  // calibration_id, or object_tracker's detector-dependent params) -- such
-  // entries are dropped entirely rather than submitted with a stale/empty
-  // value, so the backend falls back to its own defaults / conditional logic.
-  // Parameters additionally tagged with `group` (e.g. object_tracker's
-  // detector_params / tracker_params) are bundled into a single nested
-  // object under that group name instead of being submitted individually.
+  // `hidden`: not applicable here, dropped from the submission (backend defaults apply); `group`: bundled into one nested object.
   const grouped = {};
   const ungrouped = [];
   for (const e of parameters) {

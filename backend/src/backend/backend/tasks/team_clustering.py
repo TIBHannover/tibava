@@ -1,5 +1,5 @@
 import logging
-from typing import Dict, List
+from typing import Dict
 from backend.models import (
     PluginRun,
     PluginRunResult,
@@ -41,26 +41,6 @@ class TeamClustering(Task):
         )
         video_id = self.upload_video(client, video)
         object_tracker_id = parameters.get("object_tracker_id")
-        
-        # osnet_reid_id = parameters.get("osnet_reid_id")
-        # reid_input_id = ""
-        # if osnet_reid_id:
-        #     reid_results = PluginRunResult.objects.filter(
-        #         plugin_run_id=osnet_reid_id,
-        #         type=PluginRunResult.TYPE_REID_DATA,
-        #     )
-        #     if not reid_results.exists():
-        #         raise ValueError(
-        #             f"No reids (TYPE_REID_DATA) found for osnet_reid run {osnet_reid_id}."
-        #         )
-
-        #     prr = reid_results.first()
-        #     reids_data = manager.load(prr.data_id)
-        #     if reids_data is None:
-        #         raise ValueError(f"Could not load REID_DATA for osnet_reid run {osnet_reid_id}.")
-        #     reid_input_id = client.upload_data(reids_data)
-
-        # parameters["osnet_reid_id"] = str(parameters["osnet_reid_id"])
         
         object_tracker_run_db = PluginRun.objects.get(id=object_tracker_id)
         if plugin_run is not None:

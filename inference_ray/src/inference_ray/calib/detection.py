@@ -33,18 +33,10 @@ def detect_line_points(frames: List[np.ndarray], project, lines: Dict[str, np.nd
                        search_px: float = 20.0, contrast: float = 25.0, search_m: Optional[float] = None,
                        max_search_px: float = 150.0, nearest: bool = False, min_span_px: float = 120.0
                        ) -> Dict[str, np.ndarray]:
-    """Points on the white pitch markings, found perpendicular to the projected model polylines (``project``:
-    pitch metres -> (frame px, valid)). Returns ``{name: frame-px array}`` per marking, pooled over the frames; a
-    marking needs >= 12 points spanning ``min_span_px``.
+    """Points on the white pitch markings near the projected model polylines (``project``: pitch metres ->
+    (frame px, valid)). Returns ``{name: frame-px array}`` per marking, pooled over the frames.
 
-    The search runs ``search_px`` either side of the projection. With ``search_m``, it runs that many pitch
-    metres instead, converted to px at each point and clipped to ``[search_px, max_search_px]``: wide in the
-    near field, where a guide pose fitted to far-away keypoints can be tens of px off, and narrow at the
-    horizon, where neighbouring markings are only a few px apart.
-
-    ``nearest`` (implied by ``search_m``): take the strong ridge nearest the projection instead of the brightest
-    one. Where several painted lines run close together (pitches carrying more than one set of markings), the
-    brightest is often a neighbour."""
+    Search window, ``search_m`` and ``nearest``: docs/components/inference/calibration.md (Marking detection)."""
     x0, y0, w, h = rect
     max_hw = search_px if search_m is None else max(search_px, max_search_px)
     offsets = np.arange(-max_hw, max_hw + 0.25, 0.5)

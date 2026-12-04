@@ -3,12 +3,9 @@ import json
 import uuid
 import logging
 import shutil
-import tempfile
 import time
 
-from django.views import View
-from django.http import HttpResponse, JsonResponse
-from django.conf import settings
+from django.http import JsonResponse
 from rest_framework import serializers
 
 
@@ -18,7 +15,7 @@ from backend.plugin_catalogue import is_available
 from backend.utils.storage import release_used_storage
 from backend.plugin_manager import PluginManager
 from backend.plugin_uploads import new_upload_dir
-from backend.utils import download_url, download_file, media_url_to_file
+from backend.utils import download_file
 from backend.utils.cancellation import active_plugin_runs, cancel_plugin_runs
 
 from backend.serializers import PluginRunRequestSerializer
@@ -163,9 +160,7 @@ class PluginRunDelete(ApiView):
                 # admins may delete any user's runs by id
                 runs = writable(PluginRun, request.user).filter(id__in=plugin_list)
             
-            # NOTE: Cascaded deletion of uploaded TrackingData that were created from a `posdata_convert` PluginRun.
-            # Also deletes any `kpi_compution` runs derived from the same file.
-            # TODO: Should get rid of this here and implement a dedicated task for cleaning up orphaned plugins and files.
+            # Deleting a posdata_convert run deletes its uploaded TrackingData, and with it the kpi_computation runs on it.
             tracking_data_ids = list(
                 runs.filter(type="posdata_convert", tracking_data__isnull=False)
                 .values_list("tracking_data_id", flat=True)

@@ -1,15 +1,4 @@
-"""The ``BboxesData`` tracklet format shared by object_tracker (writer), osnet_reid and team_clustering (readers).
-
-``bboxes``: JSON ``{frame_time_ms: [row, ...]}``, one row per box, coordinates normalised by the frame size:
-
-    [entity_id, team_id, game_section, x_center, y_bottom, x, y, w, h, score]
-
-``x, y`` is the top-left corner, ``x_center, y_bottom`` the foot point. ``team_id`` follows ``TeamId``.
-
-``meta_data``: JSON with ``team_ids``, ``player_ids`` / ``ref_ids`` / ``ball_ids`` (the entity scheme of
-``data.compute_bboxes_meta``) and ``video: {fps, h, w}``, the decoding rate and the frame size the boxes are
-normalised by.
-"""
+"""The ``BboxesData`` tracklet format shared by object_tracker, osnet_reid and team_clustering. See docs/components/inference/tracking.md (Tracklet format)."""
 
 from enum import IntEnum
 from typing import Any, Dict, Iterable, List, Mapping, Tuple
@@ -69,11 +58,8 @@ def center_to_tlwh(xywh) -> np.ndarray:
 
 def video_meta(meta_data: Mapping[str, Any], default_fps: float = 30,
                default_size: Tuple[int, int] = (1080, 1920)) -> Tuple[float, int, int]:
-    """ (fps, frame_h, frame_w) from a tracklets ``meta_data`` dict.
-
-    object_tracker writes ``video.h`` / ``video.w``. ``detector_h`` / ``detector_w`` are read as a fallback:
-    the readers used to look for them, which object_tracker never wrote, so they always fell back to 1080p.
-    """
+    """(fps, frame_h, frame_w) from a tracklets ``meta_data`` dict; ``detector_h`` / ``detector_w`` are a legacy
+    fallback."""
     video = (meta_data or {}).get("video", {}) or {}
     h = video.get("h", video.get("detector_h", default_size[0]))
     w = video.get("w", video.get("detector_w", default_size[1]))

@@ -14,7 +14,7 @@ def unflat_dict(data_dict, parse_json=False):
             try:
                 data = json.loads(v)
                 data_dict_new[k] = data
-            except:
+            except Exception:
                 data_dict_new[k] = v
         data_dict = data_dict_new
     for k, v in data_dict.items():
@@ -47,23 +47,6 @@ def flat_dict(data_dict, parse_json=False):
     return result_map
 
 
-def flat_dict(data_dict, parse_json=False):
-    result_map = {}
-    for k, v in data_dict.items():
-        if isinstance(v, dict):
-            embedded = flat_dict(v)
-            for s_k, s_v in embedded.items():
-                s_k = f"{k}.{s_k}"
-                if s_k in result_map:
-                    logger.error(f"flat_dict: {s_k} alread exist in output dict")
-
-                result_map[s_k] = s_v
-            continue
-
-        if k not in result_map:
-            result_map[k] = []
-        result_map[k] = v
-    return result_map
 
 
 def get_hash_for_plugin(plugin, parameters=[], inputs=[]):

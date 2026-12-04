@@ -36,27 +36,3 @@ async function bootstrap() {
   app.mount("#app");
 }
 bootstrap();
-
-// const app = createApp(App);
-
-// app.use(vuetify);
-// app.use(pinia);
-// app.use(router);
-// app.use(i18n);
-// app.use(auth);
-
-// const userStore = useUserStore(pinia);
-// await userStore.getCSRFToken();
-// await userStore.getUserData();
-
-// app.mixin({
-//   async created() {
-//     const userStore = useUserStore();
-//     await userStore.getCSRFToken();
-//     await userStore.getUserData();
-//   },
-// });
-
-// TODO: old client authentication state exists before backend confirms the session.
-
-// app.mount("#app");

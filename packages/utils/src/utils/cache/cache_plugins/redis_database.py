@@ -73,12 +73,13 @@ class ValkeyCache(Cache, config=default_config, version="0.1"):
             yield from []
 
     def delete(self, data_id: str) -> bool:
+        """Remove the entry `data_id`; True if there was one."""
         try:
             tag = self.config.get("tag")
-            return self.r.delete(f"{tag}:{id}")
+            return self.r.delete(f"{tag}:{data_id}") > 0
         except Exception as e:
             logging.error(f"valKeyCache {e}")
-            return None
+            return False
 
     def delete_by_value_field(self, field: str, target: Any) -> int:
         try:

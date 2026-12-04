@@ -3,15 +3,6 @@ Every PluginRun or Video save (except queryset .update()) emits an live event,
 with basic deduplication for frequent progress saves.
 """
 
-# TODO: Signals fire outside transactions.
-# post_save handlers call publish_*() directly. If the save is inside a transaction that later rolls back, the event is still published.
-# --> Wrap event publishing in transaction.on_commit(...).
-# TODO: In-memory deduplication is process-local and fragile.
-# _last_published is a plain dict per process; it does not guarantee global dedup and can suppress legitimate events if other fields change.
-# --> Consider removing or simplifying the in-memory dedup, or move it to a cache/DB-backed mechanism.
-# TODO: No transaction safety
-# --> Document that .update() paths must call publish_*() explicitly (already noted in comments, but make it explicit in code).
-
 import logging
 
 from django.db.models.signals import post_save, post_delete

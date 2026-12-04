@@ -1,9 +1,4 @@
-"""Lens models on the content frame: 
-the angular polynomial the solver fits and the pinhole it starts from. 
-Both share ``K``, ``K_new``, ``size``, ``size_new``, ``meta``,
-``undistort_points``, ``distort_points`` and ``max_ray_angle``.
-``K_new`` / ``size_new`` describe the undistorted pinhole canvas.
-"""
+"""Lens models on the content frame: the angular polynomial the solver fits and the pinhole it starts from."""
 from dataclasses import dataclass, field
 from typing import Any, Dict, Tuple
 

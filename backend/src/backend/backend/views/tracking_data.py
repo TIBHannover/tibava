@@ -1,10 +1,6 @@
-import json
 import uuid
 import logging
-from django.views import View
 from django.http import JsonResponse
-from django.conf import settings
-from pathlib import Path
 from rest_framework import serializers
 
 from backend.utils.storage import add_used_storage, quota_exceeded_response, release_used_storage, would_exceed_quota
@@ -65,8 +61,7 @@ class TrackingDataUpload(ApiView):
                     logger.error("TrackingDataUpload::failed")
                     return JsonResponse(download_result, status=500)
             
-                td_path = Path(request.FILES["file"].name)
-                td_ext = "".join(td_path.suffixes)
+                td_ext = download_result["ext"]  # the extension the file was stored under
 
                 db_params = {
                     "id": tracking_data_id_uuid,
@@ -99,8 +94,7 @@ class TrackingDataUpload(ApiView):
                         logger.error("TrackingDataUpload::failed")
                         return JsonResponse(download_result, status=500)
                     
-                    meta_path = Path(request.FILES["meta_data"].name)
-                    meta_ext = meta_ext.join(meta_path.suffixes)
+                    meta_ext = download_result["ext"]
                     
                     db_params.update({"meta_file": meta_data_id_uuid, "meta_ext": meta_ext, "meta_file_size": request.FILES["meta_data"].size})
                 else:
@@ -187,7 +181,7 @@ class TrackingDataList(ApiView):
                 queryset = TrackingData.objects.filter(owner=request.user)
             entries = [tdata.to_dict() for tdata in queryset]
             return JsonResponse({"status": "ok", "entries": entries})
-        except Exception as e:
+        except Exception:
             logger.exception("Error listing tracking data")
             return JsonResponse({"status": "error"}, status=500)
 

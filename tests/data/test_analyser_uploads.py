@@ -58,6 +58,7 @@ def write(path, content):
 
 
 def test_the_same_video_is_stored_once(analyser, tmp_path):
+    """Uploading the same file twice gives the same id; the second time nothing is sent."""
     commune, client = analyser
     video = write(tmp_path / "media" / "a.mp4", b"\x01" * 300_000)
 
@@ -79,6 +80,7 @@ def test_a_copy_under_another_name_is_the_same_data(analyser, tmp_path):
 
 
 def test_different_content_or_type_is_different_data(analyser, tmp_path):
+    """The id depends on the bytes and on the data type: the same bytes as video and as tracking data are two uploads."""
     commune, client = analyser
     ids = {
         client.upload_file(write(tmp_path / "a.mp4", b"\x03" * 1000)),
@@ -89,6 +91,7 @@ def test_different_content_or_type_is_different_data(analyser, tmp_path):
 
 
 def test_the_stored_video_is_the_uploaded_one(analyser, tmp_path):
+    """The content survives the chunked gRPC stream byte for byte."""
     commune, client = analyser
     content = bytes(range(256)) * 2000
     data_id = client.upload_file(write(tmp_path / "a.mp4", content))
@@ -132,6 +135,7 @@ def test_an_upload_that_does_not_match_its_id_is_discarded(analyser):
 
 
 def test_check_data_reports_what_is_stored(analyser, tmp_path):
+    """check_data answers yes only for what the analyser stores."""
     commune, client = analyser
     data_id = client.upload_file(write(tmp_path / "a.mp4", b"\x06" * 100))
     assert client.check_data(data_id)
@@ -166,7 +170,7 @@ class FakePlugins:
         self.manager, self.calls = manager, 0
 
     def plugin_status(self):
-        return [{"plugin": "p", "provides": ["text"], "requires": [], "version": "1"}]
+        return [{"plugin": "p", "is_running": True, "provides": ["text"], "requires": [], "version": "1"}]
 
     def __call__(self, inputs, data_manager, **kwargs):
         self.calls += 1
