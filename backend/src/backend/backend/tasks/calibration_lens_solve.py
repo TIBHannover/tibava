@@ -167,7 +167,9 @@ class CalibrationLensSolve(CalibrationStaticDlt):
             # the analyser call itself failed (crash, timeout, gRPC error): it does not pass on why
             raise TaskFailure("lens_solver_failed", "The lens solver could not fit a lens to this video")
         with result[1]["lens"] as data:
-            solver_result = json.loads(data.text)
+            # solver reports metrics it could not measure (e.g. the arc RMS when no arc was detected) as
+            # NaN, which Python's json accepts but Postgres' jsonb rejects: store them as null.
+            solver_result = json.loads(data.text, parse_constant=lambda _: None)
         if solver_result.get("failure"):
             # the solver ran but found no usable lens; its message says what was missing
             failure = solver_result["failure"]
@@ -179,10 +181,14 @@ class CalibrationLensSolve(CalibrationStaticDlt):
 
         snapshot = angular_snapshot(solver_result, video_db.width, video_db.height)
         solver = snapshot["solver"]
+
+        def fmt(value, digits):
+            return "n/a" if value is None else f"{value:.{digits}f}"
+
         logger.info(
             f"Video {video_db.id}: lens solved in {len(solver['rounds'] or [])} round(s) from "
             f"{len(solver['markings'] or [])} marking(s) (dropped: {solver['dropped_markings'] or 'none'}), "
-            f"line RMS {solver['line_rms_px']:.2f} px, pose RMSE {solver['pose_rmse_px']:.2f} px, "
-            f"horizontal FoV {solver['horizontal_fov_deg']:.1f} deg"
+            f"line RMS {fmt(solver['line_rms_px'], 2)} px, pose RMSE {fmt(solver['pose_rmse_px'], 2)} px, "
+            f"horizontal FoV {fmt(solver['horizontal_fov_deg'], 1)} deg"
         )
         return snapshot
