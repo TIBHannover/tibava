@@ -4,6 +4,7 @@
   become_method: su
   vars:
     app_dir: "{{ APP_DIR | default('/srv/tibava') }}"
+    branch: "{{ BRANCH | default('main') }}"
     script_name: "{{ SCRIPT_NAME | default('/tibava') }}"
     service_name: "{{ SERVICE_NAME | default('tibava_backend.service') }}"
     analyser_host: "{{ ANALYSER_HOST | default('localhost') }}"
@@ -97,7 +98,7 @@
           ansible.builtin.git:
             repo: "git@git.tib.eu:tib-av-a/tibava.git"
             dest: "{{ app_dir }}"
-            version: "main"
+            version: "{{ branch }}"
             key_file: /home/tibava/.ssh/id_ed25519_deploy
             accept_hostkey: true
             force: true

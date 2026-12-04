@@ -14,7 +14,8 @@ deploy_backend:
     SCRIPT_NAME: "/tibava"
     SERVICE_NAME: "tibava_backend.service"
     ANALYSER_HOST: gpu-l4-02.research.tib.eu
-    ANALYSER_PORT: 54052
+    ANALYSER_PORT: 54051
+    BRANCH: release/latest
   before_script:
     - "which ssh-agent || ( apt-get update -y && apt-get install openssh-client -y )"
     - eval $(ssh-agent -s)
@@ -40,13 +41,13 @@ deploy_analyser:
     # Custom variable set directly in YAML or defined in GitLab CI/CD UI
     APP_DIR: "/data/srv/tibava"
     TMP_DIR: "/data/tmp"
-    ANALYSER_PORT: 54052
+    ANALYSER_PORT: 54051
     VALKEY_HOST: "localhost"
-    VALKEY_PORT: 6391
-    RAY_PORT: 6380
+    VALKEY_PORT: 6390
+    RAY_PORT: 6379
     INFERENCE_RAY_HOST: "localhost"
-    INFERENCE_RAY_PORT: 8001
-    INFERENCE_RAY_STATUS_PORT: 52366
+    INFERENCE_RAY_PORT: 8000
+    INFERENCE_RAY_STATUS_PORT: 52365
     CUDA_VISIBLE_DEVICES: "0,1"
     SERVICE_NAME: "tibava_analyser.service"
     # HF_TOKEN: "$HF_TOKEN"
@@ -81,6 +82,7 @@ deploy_backend_dev:
     SERVICE_NAME: "tibava_dev_backend.service"
     ANALYSER_HOST: gpu-l4-02.research.tib.eu
     ANALYSER_PORT: 54052
+    BRANCH: main
   before_script:
     - "which ssh-agent || ( apt-get update -y && apt-get install openssh-client -y )"
     - eval $(ssh-agent -s)
@@ -115,6 +117,7 @@ deploy_analyser_dev:
     INFERENCE_RAY_STATUS_PORT: 52366
     CUDA_VISIBLE_DEVICES: "2,3"
     SERVICE_NAME: "tibava_dev_analyser.service"
+    BRANCH: main
     # HF_TOKEN: "$HF_TOKEN"
   before_script:
     - "which ssh-agent || ( apt-get update -y && apt-get install openssh-client -y )"

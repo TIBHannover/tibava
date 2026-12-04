@@ -4,6 +4,7 @@
   vars:
     tmp_dir: "{{ TMP_DIR | default('/tmp') }}"
     app_dir: "{{ APP_DIR | default('/data/srv/tibava') }}"
+    branch: "{{ BRANCH | default('main') }}"
     script_name: "{{ SCRIPT_NAME | default('/tibava') }}"
     analyser_port: "{{ ANALYSER_PORT | default('54051') }}"
     valkey_host: "{{ VALKEY_HOST | default('localhost') }}"
@@ -66,7 +67,7 @@
       ansible.builtin.git:
         repo: "git@git.tib.eu:tib-av-a/tibava.git"
         dest: "{{ app_dir }}"
-        version: "main"
+        version: "{{ branch }}"
         key_file: /home/labs/.ssh/id_ed25519_deploy
         accept_hostkey: true
         force: true
