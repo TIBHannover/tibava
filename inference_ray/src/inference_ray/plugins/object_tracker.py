@@ -117,9 +117,9 @@ class ObjectTracker(
         # -------> decode video and pass it to detector
 
         fps = parameters["fps"]
-        parameters["tracker_params"].update({"frame_rate" : fps})
-        self.tracker = parameters.get("tracker", None)
-        if not _is_set(self.tracker): self.tracker = None
+        tracker_name = parameters.get("tracker")
+        tracker_params = dict(parameters["tracker_params"], frame_rate=fps)
+        tracker = None
         ball_detector_name = parameters.get("ball_detector")
         ball_tracker_name = parameters.get("ball_tracker")
         out_cls_map = parameters["detector_params"]["output_class_mapping"]
@@ -164,14 +164,14 @@ class ObjectTracker(
                     slicing = SliceConfig.from_cfg(params.get("sahi"))
                     return detector if slicing is None else SlicedDetector(detector, slicing, params.get("batch_size", 1))
 
-                self.detector = build_detector(parameters["detector"], parameters["detector_params"])
+                player_detector = build_detector(parameters["detector"], parameters["detector_params"])
                 # NOTE: the ball detector is another instance of a detector wrapper, with its own parameters
-                self.ball_detector = None
+                ball_detector = None
                 if _is_set(ball_detector_name):
-                    self.ball_detector = build_detector(ball_detector_name, parameters["ball_detector_params"])
-                if self.tracker:
-                    self.tracker = TRACKER_MAP[parameters["tracker"]](
-                        tracker_params=parameters["tracker_params"],
+                    ball_detector = build_detector(ball_detector_name, parameters["ball_detector_params"])
+                if _is_set(tracker_name):
+                    tracker = TRACKER_MAP[tracker_name](
+                        tracker_params=tracker_params,
                         device="cuda",
                     )
                 # -------> 1) detect + 3) track players, frame by frame: the trackers that embed boxes (Deep-EIoU,
@@ -180,19 +180,19 @@ class ObjectTracker(
                 last_reported = 0.0
 
                 for frame_id, _frame in enumerate(video_decoder):
-                    for detector in (self.detector, self.ball_detector):
+                    for detector in (player_detector, ball_detector):
                         if detector is not None:
                             detector.run_inference(detector.preprocess(_frame))
                     if camera is not None:
                         # every detection of the player detector is masked: it moves on its own
                         camera.add(_frame["frame"], np.asarray(
-                            [d["xyxy"] for d in self.detector.state[-1]], dtype=np.float64).reshape(-1, 4))
-                    if self.tracker:
+                            [d["xyxy"] for d in player_detector.state[-1]], dtype=np.float64).reshape(-1, 4))
+                    if tracker:
                         # every detector reports boxes in frame pixels (detector contract)
-                        frame_shape = tuple(int(v) for v in self.detector.frame_shape)
+                        frame_shape = tuple(int(v) for v in player_detector.frame_shape)
                         # 2) route: ball candidates never reach the player tracker
-                        player_dets, _ = split_detections(self.detector.state[-1:], ball_cls_ids)
-                        self.tracker.process({
+                        player_dets, _ = split_detections(player_detector.state[-1:], ball_cls_ids)
+                        tracker.process({
                             'detections': player_dets,
                             'frames': [_frame["frame"]],      # HWC uint8 RGB
                             'image_shape': frame_shape,
@@ -211,17 +211,17 @@ class ObjectTracker(
                 self.update_callbacks(callbacks, progress=0.9)
 
         # every detector reports boxes in frame pixels (detector contract)
-        frame_h, frame_w = (int(v) for v in self.detector.frame_shape)
-        detections = self.detector.state
+        frame_h, frame_w = (int(v) for v in player_detector.frame_shape)
+        detections = player_detector.state
 
         # -------> 2) route (as in the loop): ball candidates never reach the player tracker
         other_dets, ball_dets = split_detections(detections, ball_cls_ids)
-        if self.ball_detector is not None:
+        if ball_detector is not None:
             ball_out_cls_map = parameters["ball_detector_params"]["output_class_mapping"]
-            if tuple(int(v) for v in self.ball_detector.frame_shape) != (frame_h, frame_w):
-                raise RuntimeError(f"ball detector frame {self.ball_detector.frame_shape} != detector frame {(frame_h, frame_w)}")
+            if tuple(int(v) for v in ball_detector.frame_shape) != (frame_h, frame_w):
+                raise RuntimeError(f"ball detector frame {ball_detector.frame_shape} != detector frame {(frame_h, frame_w)}")
             n_dropped = sum(map(len, ball_dets))
-            _, ball_dets = split_detections(self.ball_detector.state, entity_class_ids(ball_out_cls_map, "ball"))
+            _, ball_dets = split_detections(ball_detector.state, entity_class_ids(ball_out_cls_map, "ball"))
             logging.info(f"object_tracker: ball from '{ball_detector_name}' ({sum(map(len, ball_dets))} candidates); "
                          f"{n_dropped} ball-class detections of the player detector dropped.")
 
@@ -229,15 +229,15 @@ class ObjectTracker(
 
         # -------> 3b) offline refinement (GTA-Link, interpolation) + 4) default team per track from its class votes
         player_tlwhs = None
-        if self.tracker:
-            self.tracker.finalize()
+        if tracker:
+            tracker.finalize()
             trk_det_mapping = TrackClassMapper().map_tracks_to_detections(
-                tracks=self.tracker.state,
+                tracks=tracker.state,
                 detections=other_dets,
                 iou_thresh=0.3
             )
-            player_tlwhs = [track['track_boxes'] for track in self.tracker.state]
-            for track in self.tracker.state:
+            player_tlwhs = [track['track_boxes'] for track in tracker.state]
+            for track in tracker.state:
                 frame_id = track['frame_id']
                 frame_time = frame_time_ms(frame_id, fps)
                 for track_id, track_score, track_tlwh in zip(
